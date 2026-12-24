@@ -2967,23 +2967,29 @@ async function refreshInstallButton() {
 
 // アプリのアイコン（256px）
 function drawAppIcon() {
+  // 白い背景に紺の「i」。点はサッカーボール、下に1部（青）・2部（緑）の線
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d');
-  const r = 56;
-  g.beginPath();
-  g.moveTo(r, 0); g.arcTo(256, 0, 256, 256, r); g.arcTo(256, 256, 0, 256, r); g.arcTo(0, 256, 0, 0, r); g.arcTo(0, 0, 256, 0, r);
-  g.closePath();
-  const grad = g.createLinearGradient(0, 0, 256, 256);
-  grad.addColorStop(0, '#0f172a'); grad.addColorStop(1, '#1d4ed8');
-  g.fillStyle = grad; g.fill();
-  g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 6;
-  for (let y = 70; y <= 190; y += 40) { g.beginPath(); g.moveTo(36, y); g.lineTo(220, y); g.stroke(); }
-  g.beginPath(); g.arc(128, 128, 62, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill();
-  g.lineWidth = 5; g.strokeStyle = '#0f172a'; g.stroke();
-  const pent = (cx, cy, rr, rot) => { g.beginPath(); for (let i = 0; i < 5; i++) { const a = rot + i * 2 * Math.PI / 5; g[i ? 'lineTo' : 'moveTo'](cx + rr * Math.cos(a), cy + rr * Math.sin(a)); } g.closePath(); g.fillStyle = '#0f172a'; g.fill(); };
-  pent(128, 128, 22, -Math.PI / 2);
-  for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; pent(128 + 50 * Math.cos(a), 128 + 50 * Math.sin(a), 13, a + Math.PI / 2); }
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  rr(1.5, 1.5, 253, 253, 56);
+  g.fillStyle = '#ffffff'; g.fill();
+  g.lineWidth = 3; g.strokeStyle = '#cbd5e1'; g.stroke();
+  const cx = 128;
+  // 縦棒
+  rr(cx - 29, 110, 58, 106, 16); g.fillStyle = '#0f172a'; g.fill();
+  // 青・緑の線
+  rr(cx - 74, 230, 70, 12, 6); g.fillStyle = '#2563eb'; g.fill();
+  rr(cx + 4, 230, 70, 12, 6); g.fillStyle = '#10b981'; g.fill();
+  // サッカーボール
+  const by = 68, R = 33;
+  g.save();
+  g.beginPath(); g.arc(cx, by, R, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill(); g.clip();
+  const pent = (px, py, r, rot) => { g.beginPath(); for (let i = 0; i < 5; i++) { const a = rot + i * 2 * Math.PI / 5; g[i ? 'lineTo' : 'moveTo'](px + r * Math.cos(a), py + r * Math.sin(a)); } g.closePath(); g.fillStyle = '#0f172a'; g.fill(); };
+  pent(cx, by, R * 0.36, -Math.PI / 2);
+  for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; pent(cx + R * 0.8 * Math.cos(a), by + R * 0.8 * Math.sin(a), R * 0.22, a + Math.PI / 2); }
+  g.restore();
+  g.beginPath(); g.arc(cx, by, R, 0, Math.PI * 2); g.lineWidth = 3; g.strokeStyle = '#0f172a'; g.stroke();
   return c.toDataURL('image/png');
 }
 
