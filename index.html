@@ -1,0 +1,3917 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="iリーグ">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>iリーグ対戦表・審判割当 自動作成ツール</title>
+<meta name="claude:search" content="U-12サッカーリーグ（i1・i2リーグ）の対戦表と審判割当を作るツール。年度・期・参加チーム・会場・試合時間・予備日を入力すると、節ごとの対戦カードと審判担当が1部は青、2部は緑の表で表示され、出場決定戦の欄も付く。印刷やCSV・goalnote用Excelの保存、ホームページ掲載用HTMLの書き出し、会場使用料の計算と領収書の印刷ができるリーグ運営向けの日程表作成アプリ。">
+<style>
+  @page { size: A4 landscape; margin: 8mm; }
+  .warn-box { display: none; margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 0.78rem; font-weight: 700; line-height: 1.6; }
+  .warn-box.show { display: block; }
+  :root {
+    --primary: #1d4ed8;
+    --primary-dark: #0f172a;
+    --primary-light: #3b82f6;
+    --secondary: #059669;
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface-subtle: #f8fafc;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --accent-i1: #eff6ff;
+    --accent-i1-header: #dbeafe;
+    --accent-i2: #ecfdf5;
+    --accent-i2-header: #d1fae5;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 4px 16px -2px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+    --shadow-lg: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -4px rgba(15, 23, 42, 0.04);
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: "メイリオ", Meiryo, "Hiragino Kaku Gothic ProN", "Hiragino Sans", sans-serif;
+  }
+  body {
+    background-color: var(--bg);
+    background-image: radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.06) 0px, transparent 50%),
+                      radial-gradient(at 100% 0%, rgba(16, 185, 129, 0.05) 0px, transparent 50%);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.5;
+    padding: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container {
+    max-width: 1360px;
+    margin: 0 auto;
+  }
+
+  /* モダンなダークスレート×ブルーグラデーションヘッダー */
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1d4ed8 100%);
+    color: white;
+    padding: 16px 22px;
+    border-radius: 14px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    box-shadow: var(--shadow-lg);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  header h1 {
+    font-size: 1.06rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  button, .file-label {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(8px);
+    padding: 6px 13px;
+    border-radius: 8px;
+    font-size: 0.77rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 33px;
+  }
+  button:hover, .file-label:hover {
+    background: rgba(255, 255, 255, 0.22);
+    transform: translateY(-1px);
+  }
+  .card button {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-sm);
+  }
+  .card button:hover {
+    background: var(--surface-subtle);
+    border-color: var(--primary-light);
+    color: var(--primary);
+  }
+  button.btn-primary, .card button.btn-primary {
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    color: white;
+    border: none;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
+  }
+  button.btn-primary:hover, .card button.btn-primary:hover {
+    background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+    color: white;
+  }
+  button.btn-success {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: white;
+    border: none;
+    box-shadow: 0 2px 6px rgba(16, 185, 129, 0.28);
+  }
+  button.btn-success:hover {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  }
+  button.btn-web, .card button.btn-web {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: white;
+    border: none;
+    box-shadow: 0 2px 6px rgba(245, 158, 11, 0.28);
+  }
+  button.btn-web:hover, .card button.btn-web:hover {
+    background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+    color: white;
+  }
+  button.btn-danger-sm {
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+    padding: 3px 8px;
+    min-height: 26px;
+    font-size: 0.72rem;
+    box-shadow: none;
+  }
+  button.btn-danger-sm:hover {
+    background: #fee2e2;
+    transform: none;
+  }
+  input[type="file"] { display: none; }
+
+  /* メイン切り替えナビ（設定 / 表示 分離バー） */
+  .main-view-nav {
+    display: flex;
+    gap: 8px;
+    background: #e2e8f0;
+    padding: 5px;
+    border-radius: 12px;
+    margin-bottom: 16px;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+  .main-view-btn {
+    flex: 1;
+    background: transparent;
+    color: #475569;
+    border: none;
+    border-radius: 9px;
+    padding: 9px 14px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    min-height: 38px;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .main-view-btn:hover {
+    background: rgba(255, 255, 255, 0.6);
+    color: var(--text);
+    transform: none;
+  }
+  .main-view-btn.active {
+    background: #ffffff;
+    color: var(--primary);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+  }
+  .view-panel.hidden {
+    display: none !important;
+  }
+
+  /* i1 / i2 設定画面切り替えタブ */
+  .setup-div-nav {
+    display: flex;
+    gap: 8px;
+    background: #f1f5f9;
+    border: 1px solid var(--border);
+    padding: 5px;
+    border-radius: 11px;
+    margin-top: 16px;
+    margin-bottom: 14px;
+  }
+  .card .setup-div-btn {
+    flex: 1;
+    background: transparent;
+    color: #475569;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    min-height: 35px;
+    box-shadow: none;
+  }
+  .card .setup-div-btn:hover {
+    background: rgba(255, 255, 255, 0.7);
+    color: var(--text);
+    transform: none;
+  }
+  .card .setup-div-btn.active.i1 {
+    background: #ffffff;
+    color: var(--primary);
+    box-shadow: 0 2px 5px rgba(29, 78, 216, 0.14);
+    border: 1px solid #dbeafe;
+  }
+  .card .setup-div-btn.active.i2 {
+    background: #ffffff;
+    color: var(--secondary);
+    box-shadow: 0 2px 5px rgba(5, 150, 105, 0.14);
+    border: 1px solid #d1fae5;
+  }
+  .setup-div-panel.hidden {
+    display: none !important;
+  }
+
+  .message-box {
+    display: none;
+    padding: 10px 16px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    font-weight: 700;
+    font-size: 0.8rem;
+    background: #eff6ff;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+    box-shadow: var(--shadow-sm);
+  }
+  .message-box.error {
+    background: #fef2f2;
+    color: #991b1b;
+    border-color: #fecaca;
+  }
+
+  .card {
+    background: var(--surface);
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    padding: 18px 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow-md);
+  }
+  .card h2 {
+    font-size: 0.96rem;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    color: var(--primary-dark);
+  }
+  .card h2 > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card h2 > span::before {
+    content: "";
+    display: inline-block;
+    width: 4px;
+    height: 16px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+  }
+  .header-actions {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+  }
+
+  /* 年度・期（前期・後期）設定バー */
+  .season-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-end;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+  }
+  .season-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 150px;
+  }
+  .season-field label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+  .season-input-group {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  /* チーム設定・日程設定グリッド */
+  .setup-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: 14px;
+  }
+  .team-box {
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    transition: box-shadow 0.2s;
+  }
+  .team-box.i1 {
+    background: linear-gradient(180deg, #f0f7ff 0%, #ffffff 100%);
+    border-color: #dbeafe;
+  }
+  .team-box.i2 {
+    background: linear-gradient(180deg, #f0fdf8 0%, #ffffff 100%);
+    border-color: #d1fae5;
+  }
+  .team-box h3 {
+    font-size: 0.85rem;
+    margin-bottom: 10px;
+    color: var(--primary);
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(29, 78, 216, 0.12);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .team-box.i2 h3 {
+    color: var(--secondary);
+    border-bottom-color: rgba(5, 150, 105, 0.12);
+  }
+  .team-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .team-num {
+    width: 22px;
+    height: 22px;
+    line-height: 22px;
+    border-radius: 6px;
+    background: #e2e8f0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-align: center;
+    color: #334155;
+    flex-shrink: 0;
+  }
+  .team-box.i1 .team-num {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+  .team-box.i2 .team-num {
+    background: #d1fae5;
+    color: #065f46;
+  }
+  input[type="text"], input[type="date"], select {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    font-size: 0.79rem;
+    color: var(--text);
+    background: #ffffff;
+    transition: all 0.15s ease;
+  }
+  input[type="text"]:focus, input[type="date"]:focus, select:focus {
+    outline: none;
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+  }
+
+  /* 会場マスタ管理エリア */
+  .venue-manager {
+    margin-top: 0;
+    padding: 14px 16px;
+    background: linear-gradient(180deg, #fffdf5 0%, #fffbeb 100%);
+    border: 1px solid #fde68a;
+    border-radius: 12px;
+  }
+  .venue-manager-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .venue-manager-header h4 {
+    font-size: 0.84rem;
+    color: #92400e;
+    font-weight: 700;
+  }
+  .venue-add-row {
+    display: flex;
+    gap: 7px;
+    margin-bottom: 8px;
+    max-width: 460px;
+  }
+  .venue-add-row button {
+    flex-shrink: 0;
+  }
+  .venue-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 150px;
+    overflow-y: auto;
+    padding: 4px 2px;
+  }
+  .venue-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #ffffff;
+    border: 1px solid #fcd34d;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 0.73rem;
+    color: var(--text);
+    box-shadow: var(--shadow-sm);
+  }
+  .venue-tag button {
+    background: transparent !important;
+    border: none !important;
+    color: #dc2626 !important;
+    font-weight: 700;
+    padding: 0 3px;
+    min-height: auto;
+    box-shadow: none !important;
+    font-size: 0.82rem;
+  }
+  .venue-tag button:hover {
+    background: #fee2e2 !important;
+    border-radius: 50%;
+    transform: none;
+  }
+
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .meta-item {
+    background: var(--surface-subtle);
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  .meta-item h4 {
+    font-size: 0.85rem;
+    margin-bottom: 10px;
+    color: var(--primary-dark);
+    font-weight: 700;
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--border);
+  }
+  .meta-field {
+    margin-bottom: 8px;
+  }
+  .meta-field label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+  }
+  .court-sub-box {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .court-sub-title {
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: #1e40af;
+    margin-bottom: 6px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid #eff6ff;
+  }
+  .court-sub-title.i2 {
+    color: #065f46;
+    border-bottom-color: #ecfdf5;
+  }
+  .time-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(2, 1fr);
+    gap: 6px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .time-cell-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .time-cell-item.placeholder {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .time-cell-item span {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #334155;
+    flex-shrink: 0;
+  }
+  .time-cell-item select {
+    padding: 4px 6px;
+    font-size: 0.76rem;
+  }
+
+
+  /* ===== 設定画面の見やすさ改善 ===== */
+  .step-title {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    font-size: 0.92rem; font-weight: 700; color: var(--primary-dark);
+    margin: 22px 0 10px;
+  }
+  #setupBody > .step-title:first-child { margin-top: 4px; }
+  .step-title small { font-size: 0.72rem; font-weight: normal; color: var(--text-muted); }
+  .step-no {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--primary-dark); color: #fff; font-size: 0.78rem;
+  }
+  .step-sub {
+    font-size: 0.86rem; font-weight: 700; margin: 20px 0 10px; padding: 6px 12px;
+    border-radius: 8px;
+  }
+  .step-sub.i1 { color: #1e40af; background: #eff6ff; border-left: 4px solid #2563eb; }
+  .step-sub.i2 { color: #065f46; background: #ecfdf5; border-left: 4px solid #10b981; }
+
+  /* 参加チームは1〜4・5〜8の2列 */
+  #i1TeamsContainer, #i2TeamsContainer {
+    display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, auto);
+    grid-auto-flow: column; column-gap: 18px;
+  }
+
+  /* 1節＝1行 */
+  .sec-list { display: flex; flex-direction: column; gap: 10px; }
+  .sec-row {
+    display: grid; grid-template-columns: 190px minmax(250px, 1.05fr) 1fr 1fr; gap: 12px;
+    background: #ffffff; border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; box-shadow: var(--shadow-sm);
+  }
+  .sec-row.i1 { border-left: 5px solid #2563eb; }
+  .sec-row.i2 { border-left: 5px solid #10b981; }
+  .sec-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .sec-col > label { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); margin-top: 4px; }
+  .sec-col > label:first-of-type { margin-top: 0; }
+  .sec-label { font-size: 0.95rem; font-weight: 700; margin-bottom: 4px; }
+  .sec-row.i1 .sec-label { color: #1e40af; }
+  .sec-row.i2 .sec-label { color: #065f46; }
+  .sec-date-view { font-size: 0.72rem; font-weight: 700; color: #334155; margin-top: 2px; }
+  .sec-date-view.empty { color: #b45309; font-weight: normal; }
+  .sec-row .time-grid { margin-bottom: 0; padding: 6px 8px; background: var(--surface-subtle); }
+  .court-col { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px 8px; }
+  .court-col .court-sub-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+  .card .copy-btn {
+    font-size: 0.66rem; padding: 1px 7px; min-height: 20px; border-radius: 6px; font-weight: 700;
+    background: #ffffff; color: #475569; border: 1px solid var(--border-strong); box-shadow: none;
+  }
+  .card .sec-row.i1 .copy-btn:hover { color: #1d4ed8; border-color: #93c5fd; transform: none; }
+  .card .sec-row.i2 .copy-btn:hover { color: #047857; border-color: #6ee7b7; transform: none; }
+
+  .extra-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+  .extra-grid .meta-item { border-left-width: 5px; }
+  .reserve-setup.i1 { border-left-color: #2563eb !important; }
+  .reserve-setup.i2 { border-left-color: #10b981 !important; }
+  .playoff-setup { border-left: 5px solid #ea580c !important; grid-column: span 2; column-count: 2; column-gap: 16px; }
+  .playoff-setup > h4 { column-span: all; }
+  .playoff-setup > * { break-inside: avoid; }
+
+  @media (max-width: 1100px) {
+    .sec-row { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 700px) {
+    .playoff-setup { grid-column: auto; column-count: 1; }
+  }
+  @media (max-width: 600px) {
+    .sec-row { grid-template-columns: 1fr; }
+    #i1TeamsContainer, #i2TeamsContainer { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; }
+  }
+
+  /* 設定画面下部の表示切替アクションバー */
+  .setup-footer-action {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  /* モダンなピル型セグメントタブ */
+  .tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    background: #e2e8f0;
+    padding: 4px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    width: 100%;
+    max-width: 480px;
+  }
+  .card .tab-btn {
+    background: transparent;
+    color: #475569;
+    border: none;
+    flex: 1;
+    min-width: 90px;
+    box-shadow: none;
+    font-size: 0.78rem;
+    border-radius: 7px;
+    min-height: 30px;
+  }
+  .card .tab-btn:hover {
+    background: rgba(255, 255, 255, 0.5);
+    color: var(--text);
+    transform: none;
+  }
+  .card .tab-btn.active {
+    background: #ffffff;
+    color: var(--primary);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  }
+
+  .div-title {
+    margin: 16px 0 12px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .div-title.i1 {
+    background: linear-gradient(90deg, #eff6ff 0%, #f8fafc 100%);
+    color: #1e40af;
+    border: 1px solid #dbeafe;
+    border-left: 4px solid #2563eb;
+  }
+  .div-title.i2 {
+    background: linear-gradient(90deg, #ecfdf5 0%, #f8fafc 100%);
+    color: #065f46;
+    border: 1px solid #d1fae5;
+    border-left: 4px solid #10b981;
+  }
+
+  /* PC用テーブル表示（A面・B面の列幅を均等に固定） */
+  .desktop-table-view {
+    display: block;
+  }
+  .mobile-card-view {
+    display: none;
+  }
+
+  .table-responsive {
+    overflow-x: auto;
+    margin-bottom: 18px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-sm);
+    background: #ffffff;
+  }
+  table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 0.76rem;
+    min-width: 960px;
+  }
+  th, td {
+    border: 1px solid #cbd5e1;
+    padding: 7px 6px;
+    text-align: center;
+    word-break: break-word;
+  }
+  th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+  }
+  tbody tr:nth-child(even) {
+    background-color: #f8fafc;
+  }
+  tbody tr:hover {
+    background-color: #f1f5f9;
+  }
+  .section-header-i1 { background: linear-gradient(180deg, #dbeafe 0%, #eff6ff 100%); color: #1e3a8a; font-weight: 700; font-size: 0.79rem; }
+  .section-header-i2 { background: linear-gradient(180deg, #d1fae5 0%, #ecfdf5 100%); color: #065f46; font-weight: 700; font-size: 0.79rem; }
+  .sub-header { background: #f8fafc; font-weight: 700; color: var(--text-muted); font-size: 0.73rem; }
+  .round-label-cell { background: #f8fafc !important; font-weight: 700; color: var(--text); font-size: 0.76rem; }
+  .team-cell { text-align: left; font-weight: 700; color: var(--text); padding-left: 8px; }
+  .ref-cell { text-align: left; color: #475569; font-size: 0.72rem; background-color: rgba(248, 250, 252, 0.7); padding-left: 7px; }
+  .vs-cell { color: #94a3b8; font-weight: 700; font-size: 0.71rem; padding: 6px 2px; }
+  .court-divider { border-left: 2px solid #94a3b8 !important; }
+  .reserve-bar { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: -6px 0 18px; padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 0.8rem; break-inside: avoid; page-break-inside: avoid; }
+  .div-i1 .reserve-bar { border: 2px solid #2563eb; color: #1e3a8a; background: #eff6ff; }
+  .div-i2 .reserve-bar { border: 2px solid #10b981; color: #065f46; background: #ecfdf5; }
+  .mobile-card-view .reserve-bar { margin: 0 0 16px; flex-direction: column; }
+  .reserve-setup.i1 { background: #f0f7ff; border-color: #bfdbfe; }
+  .reserve-setup.i1 h4 { color: #1e40af; }
+  .reserve-setup.i2 { background: #f0fdf8; border-color: #a7f3d0; }
+  .reserve-setup.i2 h4 { color: #065f46; }
+  .playoff-reserve { text-align: left !important; font-weight: 700; color: #065f46; padding-left: 10px !important; background: #f8fafc; }
+  .playoff-check { display: flex !important; align-items: center; gap: 6px; font-size: 0.78rem !important; color: var(--text) !important; cursor: pointer; }
+
+  /* 部ごとの色分け（1部＝青、2部＝緑）。背景色が印刷されない設定でも、枠線と文字の色で区別できる */
+  .div-i1 .table-responsive { border: 2px solid #2563eb; }
+  .div-i2 .table-responsive { border: 2px solid #10b981; }
+  .div-i1 th, .div-i1 .round-label-cell { color: #1e3a8a; }
+  .div-i2 th, .div-i2 .round-label-cell { color: #065f46; }
+  .div-i1 th, .div-i1 td { border-color: #bfdbfe; }
+  .div-i2 th, .div-i2 td { border-color: #a7f3d0; }
+  .div-i1 .section-header-i1 { border-bottom: 2px solid #2563eb; }
+  .div-i2 .section-header-i2 { border-bottom: 2px solid #10b981; }
+  .div-i1 .court-divider { border-left: 2px solid #2563eb !important; }
+  .div-i2 .court-divider { border-left: 2px solid #10b981 !important; }
+  .div-i1 .m-round-block { border: 2px solid #2563eb; }
+  .div-i2 .m-round-block { border: 2px solid #10b981; }
+  .div-title.i1 { border: 1px solid #2563eb; border-left: 6px solid #2563eb; }
+  .div-title.i2 { border: 1px solid #10b981; border-left: 6px solid #10b981; }
+  /* 全日本県大会出場決定戦（オレンジ） */
+  .div-i2 .playoff-table { border: 2px solid #ea580c; }
+  .div-i2 .playoff-table th, .div-i2 .playoff-table .round-label-cell { color: #9a3412; }
+  .div-i2 .playoff-table th, .div-i2 .playoff-table td { border-color: #fed7aa; }
+  .div-i2 .playoff-table .court-divider { border-left: 2px solid #ea580c !important; }
+  .section-header-po { background: linear-gradient(180deg, #ffedd5 0%, #fff7ed 100%); color: #9a3412; font-weight: 700; font-size: 0.79rem; border-bottom: 2px solid #ea580c; }
+  .div-i2 .playoff-table .playoff-reserve { color: #9a3412; background: #fff7ed; }
+  .div-i2 .m-round-block.playoff-block { border: 2px solid #ea580c; }
+  .m-round-header.po { background: linear-gradient(135deg, #ffedd5 0%, #fff7ed 100%); color: #9a3412; }
+  .m-court-label.po { color: #c2410c; background: #fff7ed; border-color: #fed7aa; }
+  .playoff-setup { background: #fff7ed; border-color: #fdba74; }
+  .playoff-setup h4, .playoff-setup .court-sub-title { color: #9a3412; }
+  .playoff-setup h4 { border-bottom-color: #fed7aa; }
+  /* チーム名を折り返さず、枠の幅に合わせて文字の大きさを自動調整（部ごとに一番長い名前を基準に統一） */
+  @supports (width: 1cqw) {
+    .fit { container-type: inline-size; }
+    .m-team { container-type: inline-size; }
+    .fit > span, .m-team > span {
+      display: block;
+      white-space: nowrap;
+      font-size: max(7px, min(1em, calc(100cqw / var(--il-w, 10))));
+    }
+  }
+
+  /* スマホ用カードレイアウト（A面・B面の高さを均等に揃える） */
+  .m-round-block {
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    margin-bottom: 16px;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: var(--shadow-sm);
+  }
+  .m-round-header {
+    padding: 10px 14px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    border-bottom: 1px solid var(--border);
+  }
+  .m-round-header.i1 { background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%); color: #1e3a8a; }
+  .m-round-header.i2 { background: linear-gradient(135deg, #d1fae5 0%, #ecfdf5 100%); color: #065f46; }
+  .m-round-meta {
+    font-size: 0.73rem;
+    font-weight: normal;
+    color: #334155;
+    line-height: 1.45;
+  }
+  .m-match-item {
+    padding: 11px 12px;
+    border-top: 1px solid #e2e8f0;
+  }
+  .m-match-item:nth-child(odd) {
+    background-color: #ffffff;
+  }
+  .m-match-item:nth-child(even) {
+    background-color: #f8fafc;
+  }
+  .m-match-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .m-badge {
+    background: #0f172a;
+    color: #fff;
+    font-size: 0.69rem;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+  .m-time {
+    font-weight: 700;
+    font-size: 0.81rem;
+    color: var(--primary);
+  }
+  .m-court-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    align-items: stretch;
+  }
+  @media (min-width: 540px) and (max-width: 768px) {
+    .m-court-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .m-court-box {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 11px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .m-court-label {
+    display: inline-block;
+    align-self: flex-start;
+    font-size: 0.69rem;
+    font-weight: 700;
+    color: #1d4ed8;
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
+    padding: 1px 8px;
+    border-radius: 6px;
+    margin-bottom: 6px;
+  }
+  .m-court-label.i2 {
+    color: #059669;
+    background: #ecfdf5;
+    border-color: #d1fae5;
+  }
+  .m-versus {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.81rem;
+    font-weight: 700;
+    margin-bottom: 7px;
+    padding: 2px 0;
+  }
+  .m-team {
+    flex: 1;
+    word-break: break-word;
+    line-height: 1.35;
+  }
+  .m-team.right { text-align: right; }
+  .m-vs-tag {
+    font-size: 0.67rem;
+    font-weight: 700;
+    color: #64748b;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    padding: 1px 6px;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+  .m-ref {
+    font-size: 0.72rem;
+    color: #475569;
+    background: #f8fafc;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border-left: 3px solid #94a3b8;
+    line-height: 1.4;
+  }
+
+  .collapsed-body {
+    display: none;
+  }
+
+  /* HP書き出しモーダル */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .modal-overlay.open {
+    display: flex;
+  }
+  .modal-box {
+    background: #ffffff;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 680px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 20px;
+    box-shadow: 0 20px 40px -10px rgba(15, 23, 42, 0.28);
+    border: 1px solid var(--border);
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  .modal-header h3 {
+    font-size: 0.96rem;
+    color: var(--primary-dark);
+  }
+  .modal-header button {
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+  }
+  .modal-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .modal-field label {
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  button.btn-cancel { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; box-shadow: none; backdrop-filter: none; }
+  button.btn-cancel:hover { background: #e2e8f0; }
+  .code-preview {
+    width: 100%;
+    height: 160px;
+    font-family: monospace;
+    font-size: 0.75rem;
+    padding: 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #1e293b;
+    resize: vertical;
+  }
+
+  /* スマホレスポンシブ調整 */
+  @media (max-width: 768px) {
+    body { padding: 10px; font-size: 12.5px; }
+    header { padding: 14px 16px; margin-bottom: 12px; border-radius: 12px; }
+    header h1 { font-size: 0.95rem; }
+    .toolbar { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .toolbar button, .toolbar .file-label { width: 100%; padding: 6px 8px; font-size: 0.74rem; min-height: 32px; }
+    .main-view-nav { margin-bottom: 12px; }
+    .main-view-btn { font-size: 0.79rem; padding: 8px 10px; min-height: 34px; }
+    .card { padding: 14px; margin-bottom: 14px; border-radius: 12px; }
+    .card h2 { font-size: 0.9rem; margin-bottom: 10px; }
+    .header-actions { width: 100%; justify-content: space-between; }
+    .header-actions button { flex: 1; font-size: 0.74rem; padding: 5px 8px; min-height: 30px; }
+    .season-bar { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px; }
+    .tabs { max-width: 100%; }
+    input[type="text"], input[type="date"], select { font-size: 13.5px; padding: 6px 8px; }
+    .desktop-table-view { display: none; }
+    .mobile-card-view { display: block; }
+  }
+
+  @media print {
+    header, .no-print, .tabs, .modal-overlay, .main-view-nav, #setupViewPanel, #messageBox { display: none !important; }
+    #scheduleViewPanel { display: block !important; }
+    .card { border: none; box-shadow: none; padding: 0; }
+    body { background: white; background-image: none; padding: 0; font-size: 11px; }
+    .desktop-table-view { display: block !important; }
+    .mobile-card-view { display: none !important; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .warn-box { display: none !important; }
+    /* 1部・2部をそれぞれA4用紙1枚に収める（縦・横どちらでも） */
+    .card h2 { display: none !important; }
+    .table-responsive { overflow: visible; border: 1px solid #94a3b8; box-shadow: none; break-inside: avoid; page-break-inside: avoid; margin-bottom: 2.2mm; border-radius: 4px; }
+    table { min-width: 0; font-size: 8.5px; line-height: 1.18; }
+    th, td { padding: 2px 3px; }
+    .section-header-i1, .section-header-i2, .section-header-po { font-size: 8.5px; }
+    .sub-header, .round-label-cell { font-size: 8px; }
+    .ref-cell { font-size: 8px; }
+    .vs-cell { font-size: 6.5px; padding: 2px 0; white-space: nowrap; }
+    .div-title { break-after: avoid; page-break-after: avoid; margin: 0 0 2.2mm; padding: 3px 10px; font-size: 12px; border-radius: 4px; }
+    #scheduleOutput > .div-title.i2:not(:first-child) { break-before: page; page-break-before: always; }
+    /* 印刷でも画面と同じ色に（グラデーションは単色に置き換え） */
+    .section-header-i1 { background: #dbeafe !important; }
+    .section-header-i2 { background: #d1fae5 !important; }
+    .section-header-po { background: #ffedd5 !important; }
+    .reserve-bar { margin: -1mm 0 2.2mm; padding: 1.5px 8px; font-size: 9px; border-radius: 4px; }
+    .div-title.i1 { background: #eff6ff !important; color: #1e40af !important; }
+    .div-title.i2 { background: #ecfdf5 !important; color: #065f46 !important; }
+  }
+  /* ===== 会場使用料金・領収書 ===== */
+  .fee-note { font-size:0.78rem; color:#475569; margin:0 0 12px; line-height:1.6; }
+  .fee-sec { border:1px solid #cbd5e1; border-radius:10px; padding:12px 14px; margin-bottom:12px; background:#fff; }
+  .fee-sec h4 { margin:0 0 4px; font-size:0.95rem; color:#0f172a; }
+  .fee-sub { font-size:0.76rem; color:#64748b; margin-bottom:8px; line-height:1.6; }
+  .fee-row { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:flex-end; margin-bottom:8px; }
+  .fee-field { display:flex; flex-direction:column; gap:3px; font-size:0.74rem; color:#475569; font-weight:700; }
+  .fee-field input[type=text], .fee-field select { padding:6px 8px; min-height:34px; font-size:0.9rem; border:1px solid #94a3b8; border-radius:6px; background:#fff; }
+  .fee-field input.num { width:130px; text-align:right; font-weight:700; }
+  .fee-field input.ovr { width:92px; text-align:right; }
+  .fee-calc { background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:8px 10px; font-size:0.82rem; line-height:1.7; color:#14532d; }
+  .fee-calc b { font-variant-numeric:tabular-nums; }
+  .fee-calc .warn { color:#b45309; }
+  .rc-ctl { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:flex-end; margin:8px 0 12px; }
+  .rc-prev { display:flex; flex-wrap:wrap; gap:10px; background:#f1f5f9; padding:10px; border-radius:8px; max-height:560px; overflow:auto; }
+  .rc-prev .rc-sheet { zoom:0.36; box-shadow:0 1px 6px rgba(0,0,0,.25); flex:0 0 auto; }
+  .rc-count { font-weight:700; color:#0f172a; margin:6px 0; font-size:0.86rem; }
+  /* 領収書（A4縦） */
+  .rc-sheet { position:relative; width:210mm; height:297mm; box-sizing:border-box; background:#fff; color:#000; font-family:"MS PMincho","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif; page-break-after:always; break-after:page; overflow:hidden; }
+  .rc-sheet > div { position:absolute; white-space:nowrap; }
+  .rc-title { top:26mm; left:0; right:0; text-align:center; font-size:20pt; letter-spacing:0.5em; padding-left:0.5em; }
+  .rc-date { top:56mm; right:24mm; font-size:11pt; }
+  .rc-to { top:72mm; left:24mm; font-size:13pt; }
+  .rc-amt { top:98mm; left:30mm; font-size:15pt; border-bottom:2px solid #000; padding:0 8mm 1mm 2mm; }
+  .rc-memo { top:126mm; left:28mm; font-size:11pt; }
+  .rc-memo2 { top:138mm; left:38mm; font-size:10.5pt; }
+  .rc-ack { top:152mm; left:28mm; font-size:11pt; }
+  .rc-org1 { top:192mm; right:26mm; font-size:11pt; }
+  .rc-org2 { top:210mm; right:26mm; font-size:11pt; }
+  /* 会場使用料一覧（A4横） */
+  .ft-wrap { width:277mm; font-family:"Meiryo","Yu Gothic","Hiragino Kaku Gothic ProN",sans-serif; color:#000; }
+  .ft-title { text-align:center; font-size:11pt; margin:0 0 3mm; }
+  .ft-tbl { width:100%; border-collapse:collapse; table-layout:fixed; margin-bottom:3.5mm; font-size:9pt; break-inside:avoid; page-break-inside:avoid; }
+  .ft-tbl th, .ft-tbl td { border:1px solid #000; padding:0.7mm 2mm; text-align:center; background:#fff; }
+  .ft-tbl .sec { background:#eef2fb; font-size:8.5pt; line-height:1.5; }
+  .ft-tbl .lbl { background:#eef2fb; white-space:nowrap; font-size:8.5pt; }
+  .ft-tbl .hd { background:#eef2fb; }
+  .ft-tbl td.pay { text-align:left; padding:0; vertical-align:top; }
+  .ft-tbl td.pay div { display:flex; justify-content:space-between; padding:1mm 3mm; font-weight:700; }
+  .ft-note { font-size:8.5pt; margin:1mm 0; }
+  #printRoot { display:none; }
+  @media print {
+    body.print-rc .container, body.print-fee .container { display:none !important; }
+    body.print-rc #printRoot, body.print-fee #printRoot { display:block !important; }
+    body.print-rc, body.print-fee { background:#fff !important; background-image:none !important; padding:0 !important; }
+    body.print-rc .rc-sheet:last-child { page-break-after:auto; break-after:auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1 id="mainHeaderTitle">⚽ 2026年度 iリーグ（1部・2部）前期 対戦表・審判割当</h1>
+    <div class="toolbar no-print">
+      <button type="button" id="restoreBtn" style="display:none" onclick="restoreSaved()">🕘 前回の入力を復元</button>
+      <button type="button" onclick="loadSampleData()">📋 サンプル読込</button>
+      <label class="file-label">
+        📂 CSV読込
+        <input type="file" id="csvFileInput" accept=".csv" onchange="importCSV(event)">
+      </label>
+      <button type="button" class="btn-success" onclick="exportGoalnoteXlsx()">💾 Excel保存（goalnote形式）</button>
+      <button type="button" onclick="exportCSV()">💾 CSV保存（再読込用）</button>
+      <button type="button" class="btn-success" onclick="downloadProgramHTML()">💾 大会名でプログラム保存</button>
+      <button type="button" class="btn-web" onclick="openHtmlExportModal()">🌐 HP掲載用HTML書出</button>
+      <button type="button" onclick="printSchedule()">🖨️ 印刷 / PDF</button>
+      <button type="button" id="installAppBtn" style="display:none" onclick="installApp()">🖥️ アプリとしてインストール</button>
+    </div>
+  </header>
+
+  <!-- 設定画面と表示画面の切り替えバー -->
+  <div class="main-view-nav no-print">
+    <button type="button" id="navBtnSetup" class="main-view-btn active" onclick="switchMainView('setup')">⚙️ 設定（年度・チーム・会場・時間）</button>
+    <button type="button" id="navBtnSchedule" class="main-view-btn" onclick="switchMainView('schedule')">📅 対戦表・審判割当の表示</button>
+    <button type="button" id="navBtnFees" class="main-view-btn" onclick="switchMainView('fees')">💴 会場使用料・領収書</button>
+  </div>
+
+  <div id="messageBox" class="message-box"></div>
+
+  <!-- 1. チーム・会場・日程設定画面 -->
+  <div id="setupViewPanel" class="view-panel no-print">
+    <div class="card">
+      <h2>
+        <span>設定（上から順に入力してください）</span>
+        <div class="header-actions">
+          <button type="button" class="btn-primary" onclick="generateAllSchedules(); switchMainView('schedule')">📅 対戦表を表示する</button>
+        </div>
+      </h2>
+      
+      <div id="setupBody">
+        <div class="step-title"><span class="step-no">1</span>基本情報（年度・大会名・期）</div>
+        <!-- 年度・前期/後期 入力欄 -->
+        <div class="season-bar">
+          <div class="season-field">
+            <label>📅 年度</label>
+            <div class="season-input-group">
+              <input type="text" id="fiscalYearInput" value="2026" placeholder="例：2026" style="width:95px;" oninput="updateSeasonInfo()">
+              <span style="font-weight:700; color:#475569;">年度</span>
+            </div>
+          </div>
+          <div class="season-field" style="min-width:260px; flex:1;">
+            <label>🏆 大会名（保存ファイル名に使用）</label>
+            <input type="text" id="tournamentNameInput" placeholder="例：2026年度 iリーグ前期" oninput="state.tournamentName = this.value; saveState()">
+          </div>
+          <div class="season-field">
+            <label>🏆 期（前期・後期）</label>
+            <div class="season-input-group">
+              <select id="termSelect" style="width:120px;" onchange="updateSeasonInfo()">
+                <option value="前期" selected>前期</option>
+                <option value="後期">後期</option>
+                <option value="通年">通年</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="step-title"><span class="step-no">2</span>会場リスト <small>各節で選べる会場の候補です。足りない会場はここで追加します。</small></div>
+        <!-- 会場リスト設定（追加・削除可能） -->
+        <div class="venue-manager">
+          <div class="venue-manager-header">
+            <h4 id="venueCountLabel">🏟️ 登録済みの会場</h4>
+            <button type="button" id="toggleVenueBtn" onclick="toggleVenueList()" style="padding:3px 10px; min-height:28px; font-size:0.74rem;">🔽 候補一覧を表示</button>
+          </div>
+          <div class="venue-add-row">
+            <input type="text" id="newVenueInput" placeholder="新しい会場名を入力（例：〇〇運動公園）" onkeydown="if(event.key==='Enter') addVenue()">
+            <button type="button" class="btn-primary" onclick="addVenue()">＋ 追加</button>
+          </div>
+          <div id="venueTagsContainer" class="venue-tags collapsed-body"></div>
+        </div>
+
+        <div class="step-title"><span class="step-no">3</span>リーグごとの設定 <small>i1・i2を切り替えて、それぞれ入力します。</small></div>
+        <div id="teamWarnSetup" class="warn-box no-print"></div>
+        <!-- i1 と i2 の設定画面切り替えタブ -->
+        <div class="setup-div-nav">
+          <button type="button" id="setupDivBtnI1" class="setup-div-btn active i1" onclick="switchSetupDivision('i1')">🔵 i1リーグ（1部）設定</button>
+          <button type="button" id="setupDivBtnI2" class="setup-div-btn i2" onclick="switchSetupDivision('i2')">🟢 i2リーグ（2部）設定</button>
+        </div>
+
+        <!-- i1（1部）設定パネル -->
+        <div id="setupDivPanelI1" class="setup-div-panel">
+          <div class="setup-grid">
+            <div class="team-box i1">
+              <h3>👥 i1リーグ（1部）参加チーム（1〜8）</h3>
+              <div id="i1TeamsContainer"></div>
+            </div>
+          </div>
+          <div class="meta-area" id="metaContainerI1"></div>
+        </div>
+
+        <!-- i2（2部）設定パネル -->
+        <div id="setupDivPanelI2" class="setup-div-panel hidden">
+          <div class="setup-grid">
+            <div class="team-box i2">
+              <h3>👥 i2リーグ（2部）参加チーム（1〜8）</h3>
+              <div id="i2TeamsContainer"></div>
+            </div>
+          </div>
+          <div class="meta-area" id="metaContainerI2"></div>
+        </div>
+
+        <div class="setup-footer-action">
+          <button type="button" class="btn-primary" onclick="generateAllSchedules(); switchMainView('schedule')">📅 設定を反映して対戦表を表示</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 会場使用料金・領収書 -->
+  <div id="feesViewPanel" class="view-panel hidden no-print">
+    <div class="card">
+      <h2>💴 会場使用料金の入力</h2>
+      <p class="fee-note">節ごとに会場使用料金を入力すると、1チーム当たりの金額と会場担当チームの支払金額を自動計算します（10円未満は切り上げ、端数の余剰金は会場担当チームの減額）。会場・担当チーム・開催日は「設定」の内容を使います。</p>
+      <div id="feeInputs"></div>
+      <div style="margin-top:6px"><button type="button" class="btn-primary" onclick="printFeeTable()">🖨 会場使用料一覧を印刷（A4横）</button></div>
+    </div>
+    <div class="card">
+      <h2>🧾 領収書の印刷</h2>
+      <p class="fee-note">各チームごとにA4縦1枚で印刷します。宛名のチーム名は「設定」で入力したチーム名です。</p>
+      <div id="rcControls"></div>
+      <div class="rc-count" id="rcCount"></div>
+      <div style="margin:6px 0 10px"><button type="button" class="btn-primary" onclick="printReceipts()">🖨 領収書を印刷（PDF保存）</button></div>
+      <div class="rc-prev" id="rcPreview"></div>
+    </div>
+  </div>
+
+  <!-- 2. 自動生成された対戦表表示画面 -->
+  <div id="scheduleViewPanel" class="view-panel hidden">
+    <div class="card">
+      <h2>
+        <span id="scheduleCardTitle">2. 2026年度 iリーグ（前期）対戦表・審判割当表</span>
+        <div class="header-actions no-print">
+          <button type="button" onclick="switchMainView('setup')">⚙️ 設定へ戻る</button>
+          <button type="button" class="btn-web" onclick="openHtmlExportModal()">🌐 HP掲載用HTML書出</button>
+        </div>
+      </h2>
+      <div class="tabs no-print">
+        <button type="button" class="tab-btn active" onclick="switchTab('all', this)">すべて (i1 & i2)</button>
+        <button type="button" class="tab-btn" onclick="switchTab('i1', this)">i1 (1部)</button>
+        <button type="button" class="tab-btn" onclick="switchTab('i2', this)">i2 (2部)</button>
+      </div>
+
+      <div id="teamWarnSchedule" class="warn-box no-print"></div>
+      <div id="scheduleOutput"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 確認ダイアログ（Googleサイトなどでは確認の小窓が出ないため、ページ内に表示する） -->
+<div id="confirmModal" class="modal-overlay no-print" style="z-index:1100;">
+  <div class="modal-box" style="max-width:480px;">
+    <div id="confirmModalText" style="white-space:pre-wrap; font-size:0.85rem; line-height:1.7; margin-bottom:16px; color:#0f172a;"></div>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button type="button" class="btn-cancel" id="confirmCancelBtn">キャンセル</button>
+      <button type="button" class="btn-primary" id="confirmOkBtn">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- HP掲載用HTML書き出しモーダル -->
+<div id="htmlExportModal" class="modal-overlay no-print" onclick="if(event.target===this) closeHtmlExportModal()">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>🌐 ホームページ掲載用 HTML書き出し</h3>
+      <button type="button" onclick="closeHtmlExportModal()" style="padding:3px 10px; min-height:28px;">✕ 閉じる</button>
+    </div>
+    <p style="font-size:0.78rem; color:#475569; margin-bottom:12px;">
+      設定エリアや編集ボタンを除いた、<strong>閲覧専用のきれいな対戦表HTML</strong>を作成します。ホームページのサーバーへアップロードする場合は「HTMLファイルをダウンロード」、WordPressやブログ等のHTML編集欄に貼り付ける場合は「HTMLコードをコピー」をご利用ください。
+    </p>
+    <div class="modal-options">
+      <div class="modal-field">
+        <label>ページ見出し（タイトル）</label>
+        <input type="text" id="exportPageTitle" value="2026年度 U-12サッカーリーグ IBARAKI（iリーグ前期）対戦表・審判割当" oninput="state.exportTitleCustom = this.value; saveState(); refreshExportHtmlPreview()">
+      </div>
+      <div class="modal-field">
+        <label>書き出し対象</label>
+        <select id="exportTargetDiv" onchange="refreshExportHtmlPreview()">
+          <option value="all">すべて（i1・1部 ＋ i2・2部）</option>
+          <option value="i1">i1リーグ（1部）のみ</option>
+          <option value="i2">i2リーグ（2部）のみ</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-web" onclick="downloadPublishedHTML()">⬇️ HTMLファイルをダウンロード (.html)</button>
+      <button type="button" class="btn-primary" onclick="copyPublishedHTML()">📋 埋め込み用HTMLコードをコピー</button>
+    </div>
+    <div class="modal-field">
+      <label>生成されたHTMLコード（プレビュー）</label>
+      <textarea id="exportHtmlCodeArea" class="code-preview" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<div id="printRoot"></div>
+<script id="appMain">
+// 初期会場マスタ（提供CSVより）
+const DEFAULT_VENUES = [
+  "IFAフットボールセンター",
+  "卜伝の郷運動公園",
+  "ツインフィールド",
+  "折笠スポーツ広場",
+  "那珂川河川敷グランド",
+  "前川運動公園サッカー場",
+  "筑波大グラウンド",
+  "ヒロサワ運動公園",
+  "新治運動公園",
+  "鉾田総合運動公園",
+  "ケーズデンキスタジアム水戸",
+  "セキショウチャレンジスタジアム",
+  "女化運動公園",
+  "ひたちなか市総合運動公園スポーツ広場",
+  "常総運動公園",
+  "北浦川緑地人工芝サッカー場",
+  "北部スポーツ広場",
+  "高松緑地公園",
+  "県東地区　調整",
+  "県西地区　調整",
+  "県南地区　調整",
+  "県北地区　調整",
+  "中央地区　調整",
+  "会場調整中"
+];
+
+// 対戦・審判テンプレート（提供CSVの1〜8番号の組合せロジックに完全準拠）
+const SCHEDULE_TEMPLATE = [
+  {
+    id: "r12",
+    label: "第1,2節",
+    defaultDate: "2026-03-29",
+    defaultVenueI1: "卜伝の郷運動公園",
+    defaultRespI1: "カシマアカデミー",
+    defaultVenueI2: "卜伝の郷運動公園",
+    defaultRespI2: "横瀬SSS",
+    matches: [
+      { no: "①", time: "10:00", court1: { h: 1, a: 2, r1: 3, r2: 4 }, court2: { h: 5, a: 6, r1: 7, r2: 8 } },
+      { no: "②", time: "11:00", court1: { h: 3, a: 4, r1: 1, r2: 2 }, court2: { h: 7, a: 8, r1: 5, r2: 6 } },
+      { no: "③", time: "13:00", court1: { h: 1, a: 3, r1: 2, r2: 4 }, court2: { h: 5, a: 7, r1: 6, r2: 8 } },
+      { no: "④", time: "14:00", court1: { h: 2, a: 4, r1: 1, r2: 3 }, court2: { h: 6, a: 8, r1: 5, r2: 7 } }
+    ]
+  },
+  {
+    id: "r34",
+    label: "第3,4節",
+    defaultDate: "2026-04-12",
+    defaultVenueI1: "IFAフットボールセンター",
+    defaultRespI1: "FCラソス水戸",
+    defaultVenueI2: "高松緑地公園",
+    defaultRespI2: "鹿島アントラーズJr",
+    matches: [
+      { no: "①", time: "10:00", court1: { h: 1, a: 4, r1: 5, r2: 8 }, court2: { h: 2, a: 3, r1: 6, r2: 7 } },
+      { no: "②", time: "11:00", court1: { h: 5, a: 8, r1: 1, r2: 4 }, court2: { h: 6, a: 7, r1: 2, r2: 3 } },
+      { no: "③", time: "13:00", court1: { h: 4, a: 5, r1: 1, r2: 8 }, court2: { h: 2, a: 6, r1: 3, r2: 7 } },
+      { no: "④", time: "14:00", court1: { h: 1, a: 8, r1: 4, r2: 5 }, court2: { h: 3, a: 7, r1: 2, r2: 6 } }
+    ]
+  },
+  {
+    id: "r56",
+    label: "第5,6節",
+    defaultDate: "2026-04-29",
+    defaultVenueI1: "県北地区　調整",
+    defaultRespI1: "FOURWINDS FC MOSA",
+    defaultVenueI2: "セキショウチャレンジスタジアム",
+    defaultRespI2: "FC COLORZ",
+    matches: [
+      { no: "①", time: "10:00", court1: { h: 4, a: 6, r1: 1, r2: 7 }, court2: { h: 3, a: 8, r1: 2, r2: 5 } },
+      { no: "②", time: "11:00", court1: { h: 1, a: 7, r1: 4, r2: 6 }, court2: { h: 2, a: 5, r1: 3, r2: 8 } },
+      { no: "③", time: "13:00", court1: { h: 1, a: 6, r1: 4, r2: 7 }, court2: { h: 2, a: 8, r1: 3, r2: 5 } },
+      { no: "④", time: "14:00", court1: { h: 4, a: 7, r1: 1, r2: 6 }, court2: { h: 3, a: 5, r1: 2, r2: 8 } }
+    ]
+  },
+  {
+    id: "r7",
+    label: "第7節",
+    defaultDate: "2026-05-09",
+    defaultVenueI1: "IFAフットボールセンター",
+    defaultRespI1: "古河SS",
+    defaultVenueI2: "ヒロサワ運動公園",
+    defaultRespI2: "古河JSC",
+    matches: [
+      { no: "①", time: "10:00", court1: { h: 3, a: 6, r1: 1, r2: 5 }, court2: { h: 2, a: 7, r1: 4, r2: 8 } },
+      { no: "②", time: "11:00", court1: { h: 1, a: 5, r1: 3, r2: 6 }, court2: { h: 4, a: 8, r1: 2, r2: 7 } }
+    ]
+  }
+];
+
+// 全日本県大会出場決定戦（2部の対戦表の下に表示）
+const PLAYOFF_TEMPLATE = {
+  // 名称の選択肢（前期＝全日本県大会、後期＝iリーグファイナル選手権）
+  titles: ['全日本県大会出場決定戦', 'iリーグファイナル選手権出場決定戦'],
+  resp: 'リーグ戦部会',
+  ref: '協会派遣審判',
+  courtNames: ['1面', '2面'],
+  matches: [
+    { no: '①', time: '10:00', left: { h: 'i2リーグ8位', a: '県内5地区1位' }, right: { h: 'i2リーグ7位', a: '県内5地区1位' } },
+    { no: '②', time: '11:00', left: { h: 'i2リーグ6位', a: '県内5地区1位' }, right: { h: 'i2リーグ5位', a: '県内5地区1位' } },
+    { no: '③', time: '12:00', left: { h: 'i2リーグ4位', a: '県内5地区1位' }, right: null }
+  ]
+};
+
+function playoffTitleForTerm(term) {
+  return (term || '').trim() === '後期' ? PLAYOFF_TEMPLATE.titles[1] : PLAYOFF_TEMPLATE.titles[0];
+}
+
+// i1・i2リーグの予備日（日付・会場）
+function createDefaultReserve() {
+  return { i1: { date: '', venue: '' }, i2: { date: '', venue: '' } };
+}
+
+function createDefaultPlayoff(term) {
+  return { show: true, title: playoffTitleForTerm(term), date: '', reserveDate: '', venueL: '', venueR: '', times: PLAYOFF_TEMPLATE.matches.map(m => m.time) };
+}
+
+// 試合時間プルダウン選択肢（08:00〜18:00、15分毎）
+const TIME_OPTIONS = (() => {
+  const list = [];
+  for (let h = 8; h <= 18; h++) {
+    for (let mi = 0; mi < 60; mi += 15) {
+      if (h === 18 && mi > 0) break;
+      list.push(`${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`);
+    }
+  }
+  return list;
+})();
+
+let state = {
+  fiscalYear: String(new Date().getFullYear()),
+  term: "前期",
+  tournamentName: "",
+  venues: [...DEFAULT_VENUES],
+  i1Teams: ['', '', '', '', '', '', '', ''],
+  i2Teams: ['', '', '', '', '', '', '', ''],
+  meta: {},
+  playoff: createDefaultPlayoff(),
+  reserve: createDefaultReserve(),
+  dateYear: new Date().getFullYear(),
+  exportTitleCustom: null,
+  fees: {},
+  rc: {}
+};
+
+let currentTab = 'all';
+
+// ==========================================
+// 自動保存（ブラウザ）・復元
+// ==========================================
+const STORE_KEY = 'ileague_state_v1@' + (() => { try { return decodeURIComponent(location.pathname || ''); } catch (e) { return String(location.pathname || ''); } })();
+
+let allowSave = false;
+['input', 'change'].forEach(ev => document.addEventListener(ev, () => { allowSave = true; }, true));
+
+function saveState() {
+  if (!allowSave) return;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* 保存できない環境では何もしない */ }
+}
+
+function applyStored(o) {
+  if (!o || typeof o !== 'object') return false;
+  if (typeof o.fiscalYear === 'string') state.fiscalYear = o.fiscalYear;
+  if (typeof o.term === 'string') state.term = o.term;
+  if (typeof o.tournamentName === 'string') state.tournamentName = o.tournamentName;
+  if (Array.isArray(o.venues) && o.venues.length) state.venues = o.venues.map(String);
+  ['i1Teams', 'i2Teams'].forEach(k => {
+    if (Array.isArray(o[k])) state[k] = Array.from({ length: 8 }, (_, i) => String(o[k][i] ?? ''));
+  });
+  if (o.meta && typeof o.meta === 'object') {
+    SCHEDULE_TEMPLATE.forEach(sec => {
+      const src = o.meta[sec.id], dst = state.meta[sec.id];
+      if (!src || !dst) return;
+      Object.keys(dst).forEach(k => {
+        if (Array.isArray(dst[k])) {
+          if (Array.isArray(src[k])) dst[k] = dst[k].map((v, i) => (typeof src[k][i] === 'string' && src[k][i] ? src[k][i] : v));
+        } else if (typeof src[k] === 'string') {
+          dst[k] = src[k];
+        }
+      });
+    });
+  }
+  if (o.reserve && typeof o.reserve === 'object') {
+    const rv = createDefaultReserve();
+    ['i1', 'i2'].forEach(d => {
+      const src = o.reserve[d];
+      if (src && typeof src === 'object') ['date', 'venue'].forEach(k => { if (typeof src[k] === 'string') rv[d][k] = src[k]; });
+    });
+    state.reserve = rv;
+  }
+  if (o.playoff && typeof o.playoff === 'object') {
+    const pf = createDefaultPlayoff();
+    if (typeof o.playoff.show === 'boolean') pf.show = o.playoff.show;
+    pf.title = playoffTitleForTerm(o.term);
+    ['title', 'date', 'reserveDate', 'venueL', 'venueR'].forEach(k => { if (typeof o.playoff[k] === 'string' && (k !== 'title' || o.playoff[k])) pf[k] = o.playoff[k]; });
+    if (Array.isArray(o.playoff.times)) pf.times = pf.times.map((v, i) => (typeof o.playoff.times[i] === 'string' && o.playoff.times[i] ? o.playoff.times[i] : v));
+    state.playoff = pf;
+  }
+  if (o.fees && typeof o.fees === 'object') state.fees = o.fees;
+  if (o.rc && typeof o.rc === 'object') state.rc = o.rc;
+  if (Number.isInteger(o.dateYear)) state.dateYear = o.dateYear;
+  if (typeof o.exportTitleCustom === 'string' && o.exportTitleCustom) state.exportTitleCustom = o.exportTitleCustom;
+  return true;
+}
+
+// ==========================================
+// 日付・チーム名のチェック／整形
+// ==========================================
+function normalizeDateStr(raw) {
+  const s = String(raw ?? '').trim();
+  let m = s.match(/^(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})/);
+  let y, mo, d;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else {
+    m = s.match(/^(\d{1,2})[\/月](\d{1,2})日?/);
+    if (!m) return '';
+    mo = +m[1]; d = +m[2];
+    const fy = parseInt(state.fiscalYear, 10);
+    y = fy || parseInt(state.dateYear, 10);
+    if (!y) return '';
+    // 年度は翌年の1〜2月（後期は3月も）まで続くため、その月は翌年として扱う
+    if (fy && (mo <= 2 || (mo === 3 && (state.term || '').trim() === '後期'))) y = fy + 1;
+  }
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+function fmtDate(iso, withYear = false) {
+  const m = String(iso ?? '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(iso ?? '');
+  const dt = new Date(+m[1], +m[2] - 1, +m[3]);
+  const wd = '日月火水木金土'[dt.getDay()];
+  return `${withYear ? m[1] + '/' : ''}${+m[2]}/${+m[3]}（${wd}）`;
+}
+
+function shiftMetaYear(delta) {
+  ['i1', 'i2'].forEach(d => {
+    const mm = String(state.reserve[d].date || '').match(/^(\d{4})(-\d{2}-\d{2})$/);
+    if (mm) state.reserve[d].date = String(+mm[1] + delta).padStart(4, '0') + mm[2];
+  });
+  ['date', 'reserveDate'].forEach(k => {
+    const mm = String(state.playoff[k] || '').match(/^(\d{4})(-\d{2}-\d{2})$/);
+    if (mm) state.playoff[k] = String(+mm[1] + delta).padStart(4, '0') + mm[2];
+  });
+  SCHEDULE_TEMPLATE.forEach(sec => {
+    const m = state.meta[sec.id];
+    ['dateI1', 'dateI2'].forEach(k => {
+      const mm = String(m[k] || '').match(/^(\d{4})(-\d{2}-\d{2})$/);
+      if (mm) m[k] = String(+mm[1] + delta).padStart(4, '0') + mm[2];
+    });
+  });
+}
+
+function getTeamWarnings() {
+  const out = [];
+  [['i1', '1部(i1)'], ['i2', '2部(i2)']].forEach(([div, label]) => {
+    const arr = div === 'i1' ? state.i1Teams : state.i2Teams;
+    const names = [];
+    const allBlank = arr.every(x => !(x || '').trim());
+    for (let i = 0; i < 8; i++) {
+      const n = (arr[i] || '').trim();
+      if (!n && allBlank) continue;
+      if (!n) out.push(`${label}の${i + 1}番のチーム名が空欄です（「チーム${i + 1}」と表示されます）`);
+      else names.push(n);
+    }
+    const dup = names.filter((x, i) => names.indexOf(x) !== i);
+    if (dup.length) out.push(`${label}に同じチーム名があります（${[...new Set(dup)].join('、')}）`);
+  });
+  return out;
+}
+
+function renderTeamWarnings() {
+  const w = getTeamWarnings();
+  const html = w.length ? `⚠️ 確認事項：<br>${w.map(x => '・' + escapeHtml(x)).join('<br>')}` : '';
+  ['teamWarnSetup', 'teamWarnSchedule'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = html;
+    el.classList.toggle('show', w.length > 0);
+  });
+}
+
+// ページ内の確認ダイアログ（OKならtrue）
+function askConfirm(message) {
+  return new Promise(resolve => {
+    const modal = document.getElementById('confirmModal');
+    document.getElementById('confirmModalText').textContent = message;
+    const finish = (ok) => { modal.classList.remove('open'); resolve(ok); };
+    document.getElementById('confirmOkBtn').onclick = () => finish(true);
+    document.getElementById('confirmCancelBtn').onclick = () => finish(false);
+    modal.onclick = (e) => { if (e.target === modal) finish(false); };
+    modal.classList.add('open');
+    document.getElementById('confirmOkBtn').focus();
+  });
+}
+
+function confirmExportWarnings() {
+  const w = getTeamWarnings();
+  if (!w.length) return Promise.resolve(true);
+  return askConfirm('次の確認事項があります。\n\n' + w.map(x => '・' + x).join('\n') + '\n\nこのまま書き出しますか？');
+}
+
+function switchMainView(mode) {
+  const panels = { setup: 'setupViewPanel', schedule: 'scheduleViewPanel', fees: 'feesViewPanel' };
+  const btns = { setup: 'navBtnSetup', schedule: 'navBtnSchedule', fees: 'navBtnFees' };
+  Object.keys(panels).forEach(k => {
+    const p = document.getElementById(panels[k]), b = document.getElementById(btns[k]);
+    if (p) p.classList.toggle('hidden', k !== mode);
+    if (b) b.classList.toggle('active', k === mode);
+  });
+  if (mode === 'fees') { renderFeeInputs(); renderRcPanel(); }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function switchSetupDivision(div) {
+  const panelI1 = document.getElementById('setupDivPanelI1');
+  const panelI2 = document.getElementById('setupDivPanelI2');
+  const btnI1 = document.getElementById('setupDivBtnI1');
+  const btnI2 = document.getElementById('setupDivBtnI2');
+
+  if (div === 'i1') {
+    panelI1.classList.remove('hidden');
+    panelI2.classList.add('hidden');
+    btnI1.classList.add('active');
+    btnI2.classList.remove('active');
+  } else {
+    panelI1.classList.add('hidden');
+    panelI2.classList.remove('hidden');
+    btnI1.classList.remove('active');
+    btnI2.classList.add('active');
+  }
+}
+
+function showMessage(text, isError = false) {
+  const box = document.getElementById('messageBox');
+  box.textContent = text;
+  box.className = isError ? 'message-box error' : 'message-box';
+  box.style.display = 'block';
+  setTimeout(() => { box.style.display = 'none'; }, 5000);
+}
+
+function getSeasonPrefix() {
+  const y = (state.fiscalYear || "").trim();
+  const t = (state.term || "").trim();
+  const yStr = y ? `${y}年度 ` : "";
+  const tStr = t ? `（${t}）` : "";
+  return { y, t, yStr, tStr };
+}
+
+function syncTermSelect(val) {
+  const sel = document.getElementById('termSelect');
+  if (!sel) return;
+  let exists = false;
+  for (let i = 0; i < sel.options.length; i++) {
+    if (sel.options[i].value === val) {
+      exists = true;
+      break;
+    }
+  }
+  if (!exists && val) {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = val;
+    sel.appendChild(opt);
+  }
+  if (val) {
+    sel.value = val;
+  }
+}
+
+function updateSeasonInfo() {
+  state.fiscalYear = document.getElementById('fiscalYearInput').value.trim();
+  const prevTerm = state.term;
+  state.term = document.getElementById('termSelect').value;
+  // 期を切り替えたら、出場決定戦の名称も合わせて切り替える（あとから選び直せます）
+  if (prevTerm !== state.term && (state.term === '前期' || state.term === '後期')) {
+    state.playoff.title = playoffTitleForTerm(state.term);
+    renderMetaInputs();
+  }
+
+  // 年度を変えたら、各節の開催日の年も同じ分だけ動かす（曜日は変わるため確認を促す）
+  if (/^\d{4}$/.test(state.fiscalYear)) {
+    const ny = parseInt(state.fiscalYear, 10);
+    if (state.dateYear && ny !== state.dateYear) {
+      shiftMetaYear(ny - state.dateYear);
+      state.dateYear = ny;
+      renderMetaInputs();
+      showMessage(`年度の変更に合わせて、各節の開催日の年を${ny}年に更新しました。曜日が変わるため、開催日を確認してください。`);
+    }
+  }
+
+  const { yStr, t, tStr } = getSeasonPrefix();
+  document.getElementById('mainHeaderTitle').textContent = `⚽ ${yStr}iリーグ（1部・2部）${t ? t + ' ' : ''}対戦表・審判割当`;
+  document.getElementById('scheduleCardTitle').textContent = `2. ${yStr}iリーグ${tStr} 対戦表・審判割当表`;
+
+  const exportTitleInput = document.getElementById('exportPageTitle');
+  if (exportTitleInput) {
+    exportTitleInput.value = state.exportTitleCustom || `${yStr}U-12サッカーリーグ IBARAKI（iリーグ${t}）対戦表・審判割当`;
+  }
+
+  generateAllSchedules();
+}
+
+function toggleVenueList() {
+  const container = document.getElementById('venueTagsContainer');
+  const btn = document.getElementById('toggleVenueBtn');
+  if (container.classList.contains('collapsed-body')) {
+    container.classList.remove('collapsed-body');
+    btn.textContent = '🔼 候補一覧を閉じる';
+  } else {
+    container.classList.add('collapsed-body');
+    btn.textContent = '🔽 候補一覧を表示';
+  }
+}
+
+function addVenue() {
+  const input = document.getElementById('newVenueInput');
+  const val = input.value.trim();
+  if (!val) {
+    showMessage("追加する会場名を入力してください。", true);
+    return;
+  }
+  if (!state.venues.includes(val)) {
+    state.venues.unshift(val);
+    input.value = '';
+    renderVenueTags();
+    renderMetaInputs();
+    allowSave = true;
+    saveState();
+    showMessage(`会場「${val}」を追加しました。各節のリストから選択できます。`);
+  } else {
+    showMessage(`会場「${val}」はすでにリストに登録されています。`, true);
+  }
+}
+
+function removeVenue(idx) {
+  const removed = state.venues[idx];
+  state.venues.splice(idx, 1);
+  renderVenueTags();
+  renderMetaInputs();
+  allowSave = true;
+  saveState();
+  showMessage(`会場「${removed}」を候補リストから削除しました。`);
+}
+
+function renderVenueTags() {
+  const cont = document.getElementById('venueTagsContainer');
+  const lbl = document.getElementById('venueCountLabel');
+  if (lbl) lbl.textContent = `🏟️ 登録済みの会場：${state.venues.length}件`;
+  cont.innerHTML = state.venues.map((v, idx) => `
+    <span class="venue-tag">
+      <span>${escapeHtml(v)}</span>
+      <button type="button" title="削除" onclick="removeVenue(${idx})">×</button>
+    </span>
+  `).join('');
+}
+
+function createDefaultMetaForSection(sec) {
+  const times = sec.matches.map(m => m.time);
+  return {
+    dateI1: '', venueA: '', respA: '未定', venueB: '', respB: '未定', timesI1: [...times],
+    dateI2: '', venueC: '', respC: '未定', venueD: '', respD: '未定', timesI2: [...times]
+  };
+}
+
+function createSampleMetaForSection(sec) {
+  const defaultTimes = sec.matches.map(m => m.time);
+  return {
+    dateI1: sec.defaultDate,
+    venueA: sec.defaultVenueI1,
+    respA: sec.defaultRespI1,
+    venueB: sec.defaultVenueI1,
+    respB: sec.defaultRespI1,
+    timesI1: [...defaultTimes],
+    dateI2: sec.defaultDate,
+    venueC: sec.defaultVenueI2,
+    respC: sec.defaultRespI2,
+    venueD: sec.defaultVenueI2,
+    respD: sec.defaultRespI2,
+    timesI2: [...defaultTimes]
+  };
+}
+
+function init() {
+  SCHEDULE_TEMPLATE.forEach(sec => {
+    state.meta[sec.id] = createDefaultMetaForSection(sec);
+  });
+  // 保存済みプログラムを開いた場合は、埋め込まれた大会データを復元する
+  if (window.__ILEAGUE_EMBEDDED_STATE__) applyStored(window.__ILEAGUE_EMBEDDED_STATE__);
+  renderInputs();
+  updateSeasonInfo();
+  try {
+    const btn = document.getElementById('restoreBtn');
+    if (btn && localStorage.getItem(STORE_KEY)) btn.style.display = '';
+  } catch (e) { /* 何もしない */ }
+}
+
+// 開いたときは常にまっさらな状態。前回の入力は、このボタンを押したときだけ復元する
+async function restoreSaved() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw || !(await askConfirm('前回の入力内容を復元します。現在の内容は置き換わります。よろしいですか？'))) return;
+    SCHEDULE_TEMPLATE.forEach(sec => { state.meta[sec.id] = createDefaultMetaForSection(sec); });
+    state.playoff = createDefaultPlayoff();
+    state.reserve = createDefaultReserve();
+    if (applyStored(JSON.parse(raw))) {
+      allowSave = true;
+      renderInputs();
+      updateSeasonInfo();
+      showMessage('前回の入力内容を復元しました。');
+    }
+  } catch (e) {
+    showMessage('前回の入力内容を復元できませんでした。', true);
+  }
+}
+
+function renderInputs() {
+  document.getElementById('fiscalYearInput').value = state.fiscalYear;
+  const tournamentNameInput = document.getElementById('tournamentNameInput');
+  if (tournamentNameInput) tournamentNameInput.value = state.tournamentName || '';
+  syncTermSelect(state.term);
+
+  const i1Cont = document.getElementById('i1TeamsContainer');
+  const i2Cont = document.getElementById('i2TeamsContainer');
+  i1Cont.innerHTML = '';
+  i2Cont.innerHTML = '';
+
+  for (let i = 0; i < 8; i++) {
+    i1Cont.innerHTML += `
+      <div class="team-row">
+        <span class="team-num">${i + 1}</span>
+        <input type="text" id="i1_team_${i}" value="${escapeHtml(state.i1Teams[i] || '')}" placeholder="1部 チーム${i + 1}" oninput="updateTeam('i1', ${i}, this.value)">
+      </div>
+    `;
+    i2Cont.innerHTML += `
+      <div class="team-row">
+        <span class="team-num">${i + 1}</span>
+        <input type="text" id="i2_team_${i}" value="${escapeHtml(state.i2Teams[i] || '')}" placeholder="2部 チーム${i + 1}" oninput="updateTeam('i2', ${i}, this.value)">
+      </div>
+    `;
+  }
+
+  renderVenueTags();
+  renderMetaInputs();
+}
+
+function buildRespTeamOptions(div, selected) {
+  const teams = [];
+  for (let i = 1; i <= 8; i++) {
+    teams.push(getTeamName(div, i));
+  }
+  const extraOpts = ["リーグ戦部会", "未定"];
+  let options = [...teams];
+  extraOpts.forEach(opt => {
+    if (!options.includes(opt)) options.push(opt);
+  });
+  if (selected && selected.trim() !== "" && !options.includes(selected.trim())) {
+    options.unshift(selected.trim());
+  }
+  return options.map(t => `<option value="${escapeHtml(t)}" ${t === selected ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('');
+}
+
+function buildTimeOptions(selected) {
+  let list = [...TIME_OPTIONS];
+  if (selected && !list.includes(selected)) {
+    list.unshift(selected);
+  }
+  return list.map(t => `<option value="${escapeHtml(t)}" ${t === selected ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('');
+}
+
+function renderMetaInputs() {
+  const metaContI1 = document.getElementById('metaContainerI1');
+  const metaContI2 = document.getElementById('metaContainerI2');
+
+  const buildRows = (div) => SCHEDULE_TEMPLATE.map(sec => {
+    const m = state.meta[sec.id];
+    const isI1 = div === 'i1';
+    const dateKey = isI1 ? 'dateI1' : 'dateI2';
+    const timesKey = isI1 ? 'timesI1' : 'timesI2';
+    const [kL, kR] = isI1 ? ['A', 'B'] : ['C', 'D'];
+    const times = m[timesKey];
+
+    let timeSel = sec.matches.map((match, idx) => `
+          <div class="time-cell-item">
+            <span>${match.no}</span>
+            <select onchange="updateMatchTime('${sec.id}', '${timesKey}', ${idx}, this.value)">
+              ${buildTimeOptions(times[idx] || match.time)}
+            </select>
+          </div>`).join('');
+    for (let i = sec.matches.length; i < 4; i++) {
+      timeSel += `<div class="time-cell-item placeholder" aria-hidden="true"><span>③</span><select><option>00:00</option></select></div>`;
+    }
+
+    const court = (k, copyBtn) => `
+        <div class="sec-col court-col">
+          <div class="court-sub-title ${div}">
+            <span>${k}面</span>
+            ${copyBtn ? `<button type="button" class="copy-btn" onclick="copyCourt('${sec.id}', '${div}')" title="${kL}面の会場と会場責任チームを${k}面にもコピーします">${kL}面と同じにする</button>` : ''}
+          </div>
+          <label>会場</label>
+          <select onchange="updateMeta('${sec.id}', 'venue${k}', this.value)">${buildVenueOptions(m['venue' + k])}</select>
+          <label>会場責任チーム</label>
+          <select id="select_${sec.id}_resp${k}" onchange="updateMeta('${sec.id}', 'resp${k}', this.value)">${buildRespTeamOptions(div, m['resp' + k])}</select>
+        </div>`;
+
+    return `
+      <div class="sec-row ${div}">
+        <div class="sec-col sec-head">
+          <div class="sec-label">${sec.label}</div>
+          <label>開催日</label>
+          <input type="date" value="${escapeHtml(m[dateKey])}" onchange="updateMeta('${sec.id}', '${dateKey}', this.value)">
+          ${m[dateKey] ? `<div class="sec-date-view">${escapeHtml(fmtDate(m[dateKey], true))}</div>` : `<div class="sec-date-view empty">日付が未入力です</div>`}
+        </div>
+        <div class="sec-col">
+          <label>試合時間</label>
+          <div class="time-grid">${timeSel}</div>
+        </div>
+        ${court(kL, false)}
+        ${court(kR, true)}
+      </div>`;
+  }).join('');
+
+  const block = (div) => `
+      <div class="step-sub ${div}">📅 各節の開催日・試合時間・会場</div>
+      <div class="sec-list">${buildRows(div)}</div>
+      <div class="step-sub ${div}">🗓️ 予備日${div === 'i2' ? '・出場決定戦' : ''}</div>
+      <div class="extra-grid">
+        ${renderReserveInputs(div)}
+        ${div === 'i2' ? renderPlayoffInputs() : ''}
+      </div>`;
+
+  metaContI1.innerHTML = block('i1');
+  metaContI2.innerHTML = block('i2');
+}
+
+// B面（D面）の会場・会場責任チームを A面（C面）と同じにする
+function copyCourt(secId, div) {
+  const m = state.meta[secId];
+  if (div === 'i1') { m.venueB = m.venueA; m.respB = m.respA; }
+  else { m.venueD = m.venueC; m.respD = m.respC; }
+  allowSave = true;
+  renderMetaInputs();
+  generateAllSchedules();
+}
+
+function renderReserveInputs(div) {
+  const rv = state.reserve[div];
+  const label = div === 'i1' ? 'i1(1部)' : 'i2(2部)';
+  return `
+      <div class="meta-item reserve-setup ${div}">
+        <h4>🗓️ ${label} 予備日 設定</h4>
+        <div class="meta-field">
+          <label>予備日</label>
+          <input type="date" value="${escapeHtml(rv.date)}" onchange="updateReserve('${div}', 'date', this.value)">
+        </div>
+        <div class="meta-field" style="margin-bottom:0;">
+          <label>会場</label>
+          <select onchange="updateReserve('${div}', 'venue', this.value)">${buildVenueOptions(rv.venue)}</select>
+        </div>
+        <div style="font-size:0.7rem; color:#64748b; margin-top:8px;">入力すると、対戦表の最後の節の下に表示されます。</div>
+      </div>
+    `;
+}
+
+function updateReserve(div, key, val) {
+  state.reserve[div][key] = val;
+  generateAllSchedules();
+}
+
+function renderPlayoffInputs() {
+  const pf = state.playoff;
+  let timeSel = PLAYOFF_TEMPLATE.matches.map((match, idx) => `
+      <div class="time-cell-item">
+        <span>${match.no}</span>
+        <select onchange="updatePlayoffTime(${idx}, this.value)">
+          ${buildTimeOptions(pf.times[idx] || match.time)}
+        </select>
+      </div>
+    `).join('');
+  if (PLAYOFF_TEMPLATE.matches.length % 2) {
+    timeSel += `<div class="time-cell-item placeholder" aria-hidden="true"><span>④</span><select><option>00:00</option></select></div>`;
+  }
+  return `
+      <div class="meta-item playoff-setup">
+        <h4>🏆 出場決定戦 設定</h4>
+        <div class="meta-field">
+          <label>名称</label>
+          <select onchange="updatePlayoff('title', this.value)">
+            ${[...new Set([...PLAYOFF_TEMPLATE.titles, pf.title].filter(Boolean))].map(t => `<option value="${escapeHtml(t)}" ${t === pf.title ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="meta-field">
+          <label class="playoff-check"><input type="checkbox" ${pf.show ? 'checked' : ''} onchange="updatePlayoff('show', this.checked)"> 2部の対戦表の下に表示する</label>
+        </div>
+        <div class="meta-field">
+          <label>開催日</label>
+          <input type="date" value="${escapeHtml(pf.date)}" onchange="updatePlayoff('date', this.value)">
+        </div>
+        <div class="meta-field">
+          <label>予備日</label>
+          <input type="date" value="${escapeHtml(pf.reserveDate)}" onchange="updatePlayoff('reserveDate', this.value)">
+        </div>
+        <div class="meta-field">
+          <label>試合時間</label>
+          <div class="time-grid">${timeSel}</div>
+        </div>
+        <div class="court-sub-box">
+          <div class="court-sub-title i2">${PLAYOFF_TEMPLATE.courtNames[0]} 会場</div>
+          <select onchange="updatePlayoff('venueL', this.value)">${buildVenueOptions(pf.venueL)}</select>
+        </div>
+        <div class="court-sub-box" style="margin-bottom:0;">
+          <div class="court-sub-title i2">${PLAYOFF_TEMPLATE.courtNames[1]} 会場</div>
+          <select onchange="updatePlayoff('venueR', this.value)">${buildVenueOptions(pf.venueR)}</select>
+        </div>
+        <div style="font-size:0.7rem; color:#64748b; margin-top:8px;">会場責任チーム：${PLAYOFF_TEMPLATE.resp}／審判：${PLAYOFF_TEMPLATE.ref}</div>
+      </div>
+    `;
+}
+
+function updatePlayoff(key, val) {
+  state.playoff[key] = val;
+  generateAllSchedules();
+}
+
+function updatePlayoffTime(idx, val) {
+  state.playoff.times[idx] = val;
+  generateAllSchedules();
+}
+
+function buildVenueOptions(selected) {
+  let list = [...state.venues];
+  if (selected && !list.includes(selected)) {
+    list.unshift(selected);
+  }
+  return `<option value="" ${!selected ? 'selected' : ''}>（会場を選択）</option>` + list.map(v => `<option value="${escapeHtml(v)}" ${v === selected ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('');
+}
+
+function updateTeam(div, idx, val) {
+  const oldName = getTeamName(div, idx + 1);
+  if (div === 'i1') state.i1Teams[idx] = val;
+  else state.i2Teams[idx] = val;
+  const newName = getTeamName(div, idx + 1);
+
+  const respKeys = div === 'i1' ? ['respA', 'respB'] : ['respC', 'respD'];
+  SCHEDULE_TEMPLATE.forEach(sec => {
+    respKeys.forEach(respKey => {
+      if (state.meta[sec.id][respKey] === oldName) {
+        state.meta[sec.id][respKey] = newName;
+      }
+      const sel = document.getElementById(`select_${sec.id}_${respKey}`);
+      if (sel) {
+        sel.innerHTML = buildRespTeamOptions(div, state.meta[sec.id][respKey]);
+      }
+    });
+  });
+
+  generateAllSchedules();
+}
+
+function updateMeta(secId, key, val) {
+  state.meta[secId][key] = val;
+  // 開催日を変えたら、曜日つきの表示も更新する
+  if (key.startsWith('date')) renderMetaInputs();
+  generateAllSchedules();
+}
+
+function updateMatchTime(secId, timesKey, matchIdx, val) {
+  state.meta[secId][timesKey][matchIdx] = val;
+  generateAllSchedules();
+}
+
+function switchTab(tab, btn) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  generateAllSchedules();
+}
+
+function getTeamName(div, num) {
+  const arr = div === 'i1' ? state.i1Teams : state.i2Teams;
+  const name = arr[num - 1];
+  return name && name.trim() !== '' ? name.trim() : `チーム${num}`;
+}
+
+function generateAllSchedules() {
+  const out = document.getElementById('scheduleOutput');
+  const { yStr, tStr } = getSeasonPrefix();
+  let html = '';
+
+  if (currentTab === 'all' || currentTab === 'i1') {
+    html += renderDivisionView('i1', `${yStr}i1リーグ（1部）${tStr} 対戦表`, 'A面（i1）', 'B面（i1）', 'section-header-i1');
+  }
+  if (currentTab === 'all' || currentTab === 'i2') {
+    html += renderDivisionView('i2', `${yStr}i2リーグ（2部）${tStr} 対戦表`, 'C面（i2）', 'D面（i2）', 'section-header-i2');
+  }
+
+  out.innerHTML = html;
+  renderTeamWarnings();
+  saveState();
+}
+
+// 文字列の見た目の幅（全角1文字＝1）を見積もる
+function nameEmWidth(name) {
+  let w = 0;
+  for (const ch of String(name || '')) {
+    const c = ch.codePointAt(0);
+    if (ch === ' ') w += 0.32;
+    else if (c >= 0xFF61 && c <= 0xFF9F) w += 0.55;        // 半角カナ
+    else if (/[A-Z]/.test(ch)) w += 0.7;
+    else if (/[a-z]/.test(ch)) w += 0.58;
+    else if (/[0-9]/.test(ch)) w += 0.62;
+    else if (c < 0x2000) w += 0.6;                         // その他の半角記号
+    else w += 1.0;                                         // 全角
+  }
+  return w;
+}
+
+// その部のチーム名で一番長いものの幅（少し余裕を持たせる）
+function divisionNameWidth(div) {
+  let max = 4;
+  for (let i = 1; i <= 8; i++) max = Math.max(max, nameEmWidth(getTeamName(div, i)));
+  return Math.round((max * 1.1 + 0.2) * 100) / 100;
+}
+
+function playoffNameWidth() {
+  let max = 0;
+  PLAYOFF_TEMPLATE.matches.forEach(m => [m.left, m.right].forEach(c => {
+    if (c) [c.h, c.a].forEach(n => { max = Math.max(max, nameEmWidth(n)); });
+  }));
+  max = Math.max(max, nameEmWidth(PLAYOFF_TEMPLATE.ref));
+  return Math.max(divisionNameWidth('i2'), Math.round((max * 1.1 + 0.2) * 100) / 100);
+}
+
+// 表の左側の名称：「〇〇」＋改行＋「出場決定戦」
+function playoffLabelHtml() {
+  const t = state.playoff.title || '';
+  const m = t.match(/^(.*?)(出場決定戦)$/);
+  if (!m || !m[1]) return escapeHtml(t);
+  // 「iリーグファイナル選手権」のように長い名前は「iリーグ」の後でも改行する
+  const head = escapeHtml(m[1]).replace(/^([iｉ]リーグ)(.+)$/, '$1<br>$2').replace(/(.)(選手権)$/, '$1<br>$2');
+  return `${head}<br>${m[2]}`;
+}
+
+function renderReserveBar(div) {
+  const rv = state.reserve && state.reserve[div];
+  if (!rv || (!rv.date && !rv.venue)) return '';
+  const label = div === 'i1' ? 'i1リーグ（1部）' : 'i2リーグ（2部）';
+  return `
+      <div class="reserve-bar">
+        <span>🗓️ ${label} 予備日：${rv.date ? escapeHtml(fmtDate(rv.date, true)) : '未定'}</span>
+        <span>📍 会場：${escapeHtml(rv.venue || '未定')}</span>
+      </div>
+  `;
+}
+
+function renderPlayoffDesktop() {
+  const P = PLAYOFF_TEMPLATE, pf = state.playoff;
+  const vL = pf.venueL || '未定', vR = pf.venueR || '未定';
+  let html = `
+      <div class="table-responsive playoff-table" style="--il-w:${playoffNameWidth()}">
+        <table>
+          <colgroup>
+            <col style="width: 8%;">
+            <col style="width: 3%;">
+            <col style="width: 5%;">
+            <col style="width: 13.5%;">
+            <col style="width: 2.2%;">
+            <col style="width: 13.5%;">
+            <col style="width: 12.8%;">
+            <col style="width: 13.5%;">
+            <col style="width: 2.2%;">
+            <col style="width: 13.5%;">
+            <col style="width: 12.8%;">
+          </colgroup>
+          <thead>
+            <tr>
+              <th rowspan="2">出場決定戦<br><span style="font-size:0.71rem;font-weight:normal;">${escapeHtml(fmtDate(pf.date))}</span></th>
+              <th rowspan="2">順</th>
+              <th rowspan="2">時間</th>
+              <th colspan="4" class="section-header-po court-divider">${P.courtNames[0]} ｜ 会場: ${escapeHtml(vL)} ｜ 会場責任チーム: ${escapeHtml(P.resp)}</th>
+              <th colspan="4" class="section-header-po court-divider">${P.courtNames[1]} ｜ 会場: ${escapeHtml(vR)} ｜ 会場責任チーム: ${escapeHtml(P.resp)}</th>
+            </tr>
+            <tr class="sub-header">
+              <th colspan="3" class="court-divider">対戦カード</th>
+              <th>審判割当</th>
+              <th colspan="3" class="court-divider">対戦カード</th>
+              <th>審判割当</th>
+            </tr>
+          </thead>
+          <tbody>
+  `;
+  P.matches.forEach((match, idx) => {
+    const t = pf.times[idx] || match.time;
+    const cells = (c) => c
+      ? `<td class="team-cell court-divider">${fitName(c.h)}</td><td class="vs-cell">vs</td><td class="team-cell">${fitName(c.a)}</td><td class="ref-cell">${fitName(P.ref)}${fitName(P.ref)}</td>`
+      : `<td class="team-cell court-divider"></td><td class="vs-cell"></td><td class="team-cell"></td><td class="ref-cell"></td>`;
+    html += `
+        <tr>
+          ${idx === 0 ? `<td rowspan="${P.matches.length}" class="round-label-cell">${playoffLabelHtml()}</td>` : ''}
+          <td>${match.no}</td>
+          <td style="font-weight:700;">${escapeHtml(t)}</td>
+          ${cells(match.left)}
+          ${cells(match.right)}
+        </tr>
+    `;
+  });
+  html += `
+          </tbody>
+          ${pf.reserveDate ? `<tfoot><tr><td colspan="11" class="playoff-reserve">予備日：${escapeHtml(fmtDate(pf.reserveDate))}</td></tr></tfoot>` : ''}
+        </table>
+      </div>
+  `;
+  return html;
+}
+
+function renderPlayoffMobile() {
+  const P = PLAYOFF_TEMPLATE, pf = state.playoff;
+  const vL = pf.venueL || '未定', vR = pf.venueR || '未定';
+  const venueHtml = vL === vR
+    ? `📍 ${escapeHtml(vL)} ／ 会場責任チーム: ${escapeHtml(P.resp)}`
+    : `📍 ${P.courtNames[0]}: ${escapeHtml(vL)}<br>📍 ${P.courtNames[1]}: ${escapeHtml(vR)}<br>会場責任チーム: ${escapeHtml(P.resp)}`;
+  let html = `
+      <div class="m-round-block playoff-block" style="--il-w:${playoffNameWidth()}">
+        <div class="m-round-header po">
+          <div>${escapeHtml(pf.title)}${pf.date ? '（' + escapeHtml(fmtDate(pf.date, true)) + '）' : ''}</div>
+          <div class="m-round-meta">${venueHtml}${pf.reserveDate ? `<br>🗓️ 予備日：${escapeHtml(fmtDate(pf.reserveDate, true))}` : ''}</div>
+        </div>
+  `;
+  P.matches.forEach((match, idx) => {
+    const t = pf.times[idx] || match.time;
+    const box = (c, name) => c ? `
+            <div class="m-court-box">
+              <div class="m-court-label po">${name}</div>
+              <div class="m-versus">
+                <span class="m-team"><span>${escapeHtml(c.h)}</span></span>
+                <span class="m-vs-tag">VS</span>
+                <span class="m-team right"><span>${escapeHtml(c.a)}</span></span>
+              </div>
+              <div class="m-ref">🚩 審判：${escapeHtml(P.ref)} ／ ${escapeHtml(P.ref)}</div>
+            </div>` : '';
+    html += `
+        <div class="m-match-item">
+          <div class="m-match-top">
+            <span class="m-badge">第${idx + 1}試合</span>
+            <span class="m-time">⏰ ${escapeHtml(t)}〜</span>
+          </div>
+          <div class="m-court-grid">${box(match.left, P.courtNames[0])}${box(match.right, P.courtNames[1])}</div>
+        </div>
+    `;
+  });
+  html += `</div>`;
+  return html;
+}
+
+function fitName(name) {
+  return `<div class="fit"><span>${escapeHtml(name)}</span></div>`;
+}
+
+function renderDivisionView(div, title, courtLeftName, courtRightName, headerClass) {
+  const tLabel = (state.term || "").trim();
+  const roundPrefix = tLabel ? `${tLabel}<br>` : "";
+  const mobilePrefix = tLabel ? `${tLabel} ` : "";
+
+  let html = `<div class="div-title ${div}">${escapeHtml(title)}</div>`;
+
+  // 1. PC用テーブルビュー（colgroupでA面・B面の幅を完全に均等に揃える）
+  const nameW = divisionNameWidth(div);
+  html += `<div class="desktop-table-view div-${div}" style="--il-w:${nameW}">`;
+  SCHEDULE_TEMPLATE.forEach(sec => {
+    const m = state.meta[sec.id];
+    const dateVal = div === 'i1' ? m.dateI1 : m.dateI2;
+    const venueLeft = (div === 'i1' ? m.venueA : m.venueC) || '未定';
+    const respLeft = div === 'i1' ? m.respA : m.respC;
+    const venueRight = (div === 'i1' ? m.venueB : m.venueD) || '未定';
+    const respRight = div === 'i1' ? m.respB : m.respD;
+    const timesArr = div === 'i1' ? m.timesI1 : m.timesI2;
+
+    html += `
+      <div class="table-responsive">
+        <table>
+          <colgroup>
+            <col style="width: 8%;">
+            <col style="width: 3%;">
+            <col style="width: 5%;">
+            <!-- 左コート (合計 42%) -->
+            <col style="width: 13.5%;">
+            <col style="width: 2.2%;">
+            <col style="width: 13.5%;">
+            <col style="width: 12.8%;">
+            <!-- 右コート (合計 42%) -->
+            <col style="width: 13.5%;">
+            <col style="width: 2.2%;">
+            <col style="width: 13.5%;">
+            <col style="width: 12.8%;">
+          </colgroup>
+          <thead>
+            <tr>
+              <th rowspan="2">${sec.label}<br><span style="font-size:0.71rem;font-weight:normal;">${escapeHtml(fmtDate(dateVal))}</span></th>
+              <th rowspan="2">順</th>
+              <th rowspan="2">時間</th>
+              <th colspan="4" class="${headerClass} court-divider">${courtLeftName} ｜ 会場: ${escapeHtml(venueLeft)} ｜ 会場責任チーム: ${escapeHtml(respLeft)}</th>
+              <th colspan="4" class="${headerClass} court-divider">${courtRightName} ｜ 会場: ${escapeHtml(venueRight)} ｜ 会場責任チーム: ${escapeHtml(respRight)}</th>
+            </tr>
+            <tr class="sub-header">
+              <th colspan="3" class="court-divider">対戦カード</th>
+              <th>審判割当</th>
+              <th colspan="3" class="court-divider">対戦カード</th>
+              <th>審判割当</th>
+            </tr>
+          </thead>
+          <tbody>
+    `;
+
+    sec.matches.forEach((match, idx) => {
+      const c1 = match.court1;
+      const c2 = match.court2;
+      const matchTime = (timesArr && timesArr[idx]) ? timesArr[idx] : match.time;
+      html += `
+        <tr>
+          ${idx === 0 ? `<td rowspan="${sec.matches.length}" class="round-label-cell">${roundPrefix}${sec.label}</td>` : ''}
+          <td>${match.no}</td>
+          <td style="font-weight:700;">${escapeHtml(matchTime)}</td>
+          <td class="team-cell court-divider">${fitName(getTeamName(div, c1.h))}</td>
+          <td class="vs-cell">vs</td>
+          <td class="team-cell">${fitName(getTeamName(div, c1.a))}</td>
+          <td class="ref-cell">${fitName(getTeamName(div, c1.r1))}${fitName(getTeamName(div, c1.r2))}</td>
+          <td class="team-cell court-divider">${fitName(getTeamName(div, c2.h))}</td>
+          <td class="vs-cell">vs</td>
+          <td class="team-cell">${fitName(getTeamName(div, c2.a))}</td>
+          <td class="ref-cell">${fitName(getTeamName(div, c2.r1))}${fitName(getTeamName(div, c2.r2))}</td>
+        </tr>
+      `;
+    });
+
+    html += `
+          </tbody>
+        </table>
+      </div>
+    `;
+  });
+  html += renderReserveBar(div);
+  if (div === 'i2' && state.playoff && state.playoff.show) html += renderPlayoffDesktop();
+  html += `</div>`;
+
+  // 2. スマホ用カードビュー
+  html += `<div class="mobile-card-view div-${div}" style="--il-w:${nameW}">`;
+  SCHEDULE_TEMPLATE.forEach(sec => {
+    const m = state.meta[sec.id];
+    const dateVal = div === 'i1' ? m.dateI1 : m.dateI2;
+    const venueLeft = (div === 'i1' ? m.venueA : m.venueC) || '未定';
+    const respLeft = div === 'i1' ? m.respA : m.respC;
+    const venueRight = (div === 'i1' ? m.venueB : m.venueD) || '未定';
+    const respRight = div === 'i1' ? m.respB : m.respD;
+    const timesArr = div === 'i1' ? m.timesI1 : m.timesI2;
+
+    const sameVenueAndResp = (venueLeft === venueRight && respLeft === respRight);
+    const metaHeaderHtml = sameVenueAndResp
+      ? `📍 ${escapeHtml(venueLeft)} ／ 会場責任チーム: ${escapeHtml(respLeft)}`
+      : `📍 ${courtLeftName}: ${escapeHtml(venueLeft)}（会場責任チーム: ${escapeHtml(respLeft)}）<br>📍 ${courtRightName}: ${escapeHtml(venueRight)}（会場責任チーム: ${escapeHtml(respRight)}）`;
+
+    html += `
+      <div class="m-round-block">
+        <div class="m-round-header ${div}">
+          <div>${escapeHtml(mobilePrefix)}${sec.label}${dateVal ? '（' + escapeHtml(fmtDate(dateVal, true)) + '）' : ''}</div>
+          <div class="m-round-meta">${metaHeaderHtml}</div>
+        </div>
+    `;
+
+    sec.matches.forEach((match, idx) => {
+      const c1 = match.court1;
+      const c2 = match.court2;
+      const matchTime = (timesArr && timesArr[idx]) ? timesArr[idx] : match.time;
+      html += `
+        <div class="m-match-item">
+          <div class="m-match-top">
+            <span class="m-badge">第${idx + 1}試合</span>
+            <span class="m-time">⏰ ${escapeHtml(matchTime)}〜</span>
+          </div>
+          <div class="m-court-grid">
+            <div class="m-court-box">
+              <div class="m-court-label ${div}">${courtLeftName}</div>
+              <div class="m-versus">
+                <span class="m-team"><span>${escapeHtml(getTeamName(div, c1.h))}</span></span>
+                <span class="m-vs-tag">VS</span>
+                <span class="m-team right"><span>${escapeHtml(getTeamName(div, c1.a))}</span></span>
+              </div>
+              <div class="m-ref">🚩 審判：${escapeHtml(getTeamName(div, c1.r1))} ／ ${escapeHtml(getTeamName(div, c1.r2))}</div>
+            </div>
+            <div class="m-court-box">
+              <div class="m-court-label ${div}">${courtRightName}</div>
+              <div class="m-versus">
+                <span class="m-team"><span>${escapeHtml(getTeamName(div, c2.h))}</span></span>
+                <span class="m-vs-tag">VS</span>
+                <span class="m-team right"><span>${escapeHtml(getTeamName(div, c2.a))}</span></span>
+              </div>
+              <div class="m-ref">🚩 審判：${escapeHtml(getTeamName(div, c2.r1))} ／ ${escapeHtml(getTeamName(div, c2.r2))}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+
+    html += `</div>`;
+  });
+  html += renderReserveBar(div);
+  if (div === 'i2' && state.playoff && state.playoff.show) html += renderPlayoffMobile();
+  html += `</div>`;
+
+  return html;
+}
+
+// ==========================================
+// 入力データ込みのプログラムHTML保存
+// ==========================================
+async function downloadProgramHTML() {
+  const nameInput = document.getElementById('tournamentNameInput');
+  const tournamentName = (nameInput?.value || '').trim();
+  if (!tournamentName) {
+    showMessage('先に「大会名」を入力してください。大会名が保存ファイル名になります。', true);
+    nameInput?.focus();
+    return;
+  }
+  state.tournamentName = tournamentName;
+  saveState();
+  // 現在の入力内容をプログラム本体へ埋め込み、開いた時にそのまま復元できるHTMLにする
+  const embeddedState = JSON.stringify(state).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+  // 保存用の複製を作り、以前に埋め込んだデータ・表示中のメッセージ・開いている画面を取り除く
+  const clone = document.documentElement.cloneNode(true);
+  // このプログラム自身のスクリプトだけ残す（以前に埋め込んだデータや、アプリが後から足した部品は保存しない）
+  clone.querySelectorAll('script').forEach(sc => { if (sc.id !== 'appMain') sc.remove(); });
+  clone.querySelectorAll('meta[http-equiv]').forEach(n => n.remove());
+  ['dynPrintPage'].forEach(id => { const n = clone.querySelector('#' + id); if (n) n.remove(); });
+  const pr = clone.querySelector('#printRoot'); if (pr) pr.innerHTML = '';
+  const ib = clone.querySelector('#installAppBtn'); if (ib) ib.style.display = 'none';
+  clone.querySelectorAll('.modal-overlay.open').forEach(n => n.classList.remove('open'));
+  const bd = clone.querySelector('body'); if (bd) bd.className = '';
+  const msg = clone.querySelector('#messageBox');
+  if (msg) { msg.textContent = ''; msg.className = 'message-box'; msg.removeAttribute('style'); }
+  const modal = clone.querySelector('#htmlExportModal');
+  if (modal) modal.classList.remove('open');
+  const source = '<!DOCTYPE html>\n' + clone.outerHTML;
+  const payload = '<script>window.__ILEAGUE_EMBEDDED_STATE__=' + embeddedState + ';<\/script>\n';
+  const fullProgram = source.replace('<head>', '<head>\n' + payload);
+  const safeName = tournamentName.replace(/[\\/:*?"<>|]/g, '_').replace(/[. ]+$/g, '').slice(0, 100) || '大会';
+  if (await saveFile(safeName + '.html', '\uFEFF' + fullProgram, 'text/html;charset=utf-8')) {
+    showMessage('大会名「' + tournamentName + '」の入力データ込みプログラムHTMLを保存しました。');
+  }
+}
+
+// ==========================================
+// ホームページ掲載用 HTML書き出し機能
+// ==========================================
+function openHtmlExportModal() {
+  refreshExportHtmlPreview();
+  document.getElementById('htmlExportModal').classList.add('open');
+}
+
+function closeHtmlExportModal() {
+  document.getElementById('htmlExportModal').classList.remove('open');
+}
+
+function buildPublishedHTML(fullDocument = true, opts = {}) {
+  const { yStr, tStr } = getSeasonPrefix();
+  const titleText = String(opts.title ?? document.getElementById('exportPageTitle').value).trim() || `${yStr}iリーグ${tStr} 対戦表・審判割当`;
+  const targetDiv = opts.target || document.getElementById('exportTargetDiv').value;
+
+  let bodyInner = '';
+  if (targetDiv === 'all' || targetDiv === 'i1') {
+    bodyInner += `<div id="ileague-panel-i1">${renderDivisionView('i1', `${yStr}i1リーグ（1部）${tStr} 対戦表`, 'A面（i1）', 'B面（i1）', 'section-header-i1')}</div>`;
+  }
+  if (targetDiv === 'all' || targetDiv === 'i2') {
+    bodyInner += `<div id="ileague-panel-i2">${renderDivisionView('i2', `${yStr}i2リーグ（2部）${tStr} 対戦表`, 'C面（i2）', 'D面（i2）', 'section-header-i2')}</div>`;
+  }
+
+  const tabNavHtml = (targetDiv === 'all' && !opts.print) ? `
+    <div class="il-tabs" id="ileague-tabs" style="display:none">
+      <button type="button" class="il-tab-btn active" data-mode="all">すべて表示</button>
+      <button type="button" class="il-tab-btn" data-mode="i1">i1リーグ（1部）</button>
+      <button type="button" class="il-tab-btn" data-mode="i2">i2リーグ（2部）</button>
+    </div>
+    <script>
+      (function () {
+        var nav = document.getElementById('ileague-tabs');
+        if (!nav) return;
+        nav.style.display = '';
+        var btns = nav.querySelectorAll('.il-tab-btn');
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].addEventListener('click', function () {
+            for (var j = 0; j < btns.length; j++) btns[j].classList.remove('active');
+            this.classList.add('active');
+            var mode = this.getAttribute('data-mode');
+            var p1 = document.getElementById('ileague-panel-i1');
+            var p2 = document.getElementById('ileague-panel-i2');
+            if (p1) p1.style.display = (mode === 'all' || mode === 'i1') ? 'block' : 'none';
+            if (p2) p2.style.display = (mode === 'all' || mode === 'i2') ? 'block' : 'none';
+          });
+        }
+      })();
+    <\/script>
+  ` : '';
+
+  const styleBlock = `
+<style>
+  .ileague-wrap * {
+    box-sizing: border-box;
+    font-family: "メイリオ", Meiryo, "Hiragino Kaku Gothic ProN", "Hiragino Sans", sans-serif;
+  }
+  .ileague-wrap {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 16px;
+    color: #0f172a;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .ileague-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #0f172a;
+    border-bottom: 2px solid #1d4ed8;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  .ileague-updated {
+    font-size: 0.73rem;
+    color: #64748b;
+    text-align: right;
+    margin-bottom: 12px;
+  }
+  .il-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    background: #e2e8f0;
+    padding: 4px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    width: 100%;
+    max-width: 460px;
+  }
+  .il-tab-btn {
+    flex: 1;
+    padding: 6px 10px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: #475569;
+    font-weight: 700;
+    font-size: 0.77rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .il-tab-btn.active {
+    background: #ffffff;
+    color: #1d4ed8;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  }
+  .ileague-wrap .div-title {
+    margin: 16px 0 12px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 700;
+  }
+  .ileague-wrap .div-title.i1 { background: linear-gradient(90deg, #eff6ff 0%, #f8fafc 100%); color: #1e40af; border: 1px solid #dbeafe; border-left: 4px solid #2563eb; }
+  .ileague-wrap .div-title.i2 { background: linear-gradient(90deg, #ecfdf5 0%, #f8fafc 100%); color: #065f46; border: 1px solid #d1fae5; border-left: 4px solid #10b981; }
+  .ileague-wrap .desktop-table-view { display: block; }
+  .ileague-wrap .mobile-card-view { display: none; }
+  .ileague-wrap .table-responsive { overflow-x: auto; margin-bottom: 18px; border-radius: 10px; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+  .ileague-wrap table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.76rem; min-width: 960px; }
+  .ileague-wrap th, .ileague-wrap td { border: 1px solid #cbd5e1; padding: 7px 6px; text-align: center; word-break: break-word; }
+  .ileague-wrap th { background: #f1f5f9; color: #334155; font-weight: 700; }
+  .ileague-wrap tbody tr:nth-child(even) { background-color: #f8fafc; }
+  .ileague-wrap .section-header-i1 { background: linear-gradient(180deg, #dbeafe 0%, #eff6ff 100%); color: #1e3a8a; font-weight: 700; font-size: 0.79rem; }
+  .ileague-wrap .section-header-i2 { background: linear-gradient(180deg, #d1fae5 0%, #ecfdf5 100%); color: #065f46; font-weight: 700; font-size: 0.79rem; }
+  .ileague-wrap .sub-header { background: #f8fafc; font-weight: 700; color: #64748b; font-size: 0.73rem; }
+  .ileague-wrap .round-label-cell { background: #f8fafc !important; font-weight: 700; font-size: 0.76rem; }
+  .ileague-wrap .team-cell { text-align: left; font-weight: 700; padding-left: 8px; }
+  .ileague-wrap .ref-cell { text-align: left; color: #475569; font-size: 0.72rem; background-color: rgba(248, 250, 252, 0.7); padding-left: 7px; }
+  .ileague-wrap .vs-cell { color: #94a3b8; font-weight: 700; font-size: 0.71rem; padding: 6px 2px; }
+  .ileague-wrap .court-divider { border-left: 2px solid #94a3b8 !important; }
+  .ileague-wrap .reserve-bar { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: -6px 0 18px; padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 0.8rem; break-inside: avoid; page-break-inside: avoid; }
+  .ileague-wrap .div-i1 .reserve-bar { border: 2px solid #2563eb; color: #1e3a8a; background: #eff6ff; }
+  .ileague-wrap .div-i2 .reserve-bar { border: 2px solid #10b981; color: #065f46; background: #ecfdf5; }
+  .ileague-wrap .mobile-card-view .reserve-bar { margin: 0 0 16px; flex-direction: column; }
+  .ileague-wrap .playoff-reserve { text-align: left !important; font-weight: 700; color: #065f46; padding-left: 10px !important; background: #f8fafc; }
+  /* 部ごとの色分け（1部＝青、2部＝緑）。背景色が印刷されない設定でも、枠線と文字の色で区別できる */
+  .ileague-wrap .div-i1 .table-responsive { border: 2px solid #2563eb; }
+  .ileague-wrap .div-i2 .table-responsive { border: 2px solid #10b981; }
+  .ileague-wrap .div-i1 th, .ileague-wrap .div-i1 .round-label-cell { color: #1e3a8a; }
+  .ileague-wrap .div-i2 th, .ileague-wrap .div-i2 .round-label-cell { color: #065f46; }
+  .ileague-wrap .div-i1 th, .ileague-wrap .div-i1 td { border-color: #bfdbfe; }
+  .ileague-wrap .div-i2 th, .ileague-wrap .div-i2 td { border-color: #a7f3d0; }
+  .ileague-wrap .div-i1 .section-header-i1 { border-bottom: 2px solid #2563eb; }
+  .ileague-wrap .div-i2 .section-header-i2 { border-bottom: 2px solid #10b981; }
+  .ileague-wrap .div-i1 .court-divider { border-left: 2px solid #2563eb !important; }
+  .ileague-wrap .div-i2 .court-divider { border-left: 2px solid #10b981 !important; }
+  .ileague-wrap .div-i1 .m-round-block { border: 2px solid #2563eb; }
+  .ileague-wrap .div-i2 .m-round-block { border: 2px solid #10b981; }
+  .ileague-wrap .div-title.i1 { border: 1px solid #2563eb; border-left: 6px solid #2563eb; }
+  .ileague-wrap .div-title.i2 { border: 1px solid #10b981; border-left: 6px solid #10b981; }
+  /* 全日本県大会出場決定戦（オレンジ） */
+  .ileague-wrap .div-i2 .playoff-table { border: 2px solid #ea580c; }
+  .ileague-wrap .div-i2 .playoff-table th, .ileague-wrap .div-i2 .playoff-table .round-label-cell { color: #9a3412; }
+  .ileague-wrap .div-i2 .playoff-table th, .ileague-wrap .div-i2 .playoff-table td { border-color: #fed7aa; }
+  .ileague-wrap .div-i2 .playoff-table .court-divider { border-left: 2px solid #ea580c !important; }
+  .ileague-wrap .section-header-po { background: linear-gradient(180deg, #ffedd5 0%, #fff7ed 100%); color: #9a3412; font-weight: 700; font-size: 0.79rem; border-bottom: 2px solid #ea580c; }
+  .ileague-wrap .div-i2 .playoff-table .playoff-reserve { color: #9a3412; background: #fff7ed; }
+  .ileague-wrap .div-i2 .m-round-block.playoff-block { border: 2px solid #ea580c; }
+  .ileague-wrap .m-round-header.po { background: linear-gradient(135deg, #ffedd5 0%, #fff7ed 100%); color: #9a3412; }
+  .ileague-wrap .m-court-label.po { color: #c2410c; background: #fff7ed; border-color: #fed7aa; }
+  @supports (width: 1cqw) {
+    .ileague-wrap .fit { container-type: inline-size; }
+    .ileague-wrap .m-team { container-type: inline-size; }
+    .ileague-wrap .fit > span, .ileague-wrap .m-team > span { display: block; white-space: nowrap; font-size: max(7px, min(1em, calc(100cqw / var(--il-w, 10)))); }
+  }
+  .ileague-wrap .m-round-block { border: 1px solid #cbd5e1; border-radius: 12px; margin-bottom: 16px; overflow: hidden; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+  .ileague-wrap .m-round-header { padding: 10px 14px; font-weight: 700; font-size: 0.85rem; display: flex; flex-direction: column; gap: 3px; border-bottom: 1px solid #e2e8f0; }
+  .ileague-wrap .m-round-header.i1 { background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%); color: #1e3a8a; }
+  .ileague-wrap .m-round-header.i2 { background: linear-gradient(135deg, #d1fae5 0%, #ecfdf5 100%); color: #065f46; }
+  .ileague-wrap .m-round-meta { font-size: 0.73rem; font-weight: normal; color: #334155; line-height: 1.45; }
+  .ileague-wrap .m-match-item { padding: 11px 12px; border-top: 1px solid #e2e8f0; }
+  .ileague-wrap .m-match-item:nth-child(even) { background-color: #f8fafc; }
+  .ileague-wrap .m-match-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .ileague-wrap .m-badge { background: #0f172a; color: #fff; font-size: 0.69rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+  .ileague-wrap .m-time { font-weight: 700; font-size: 0.81rem; color: #1d4ed8; }
+  .ileague-wrap .m-court-grid { display: grid; grid-template-columns: 1fr; gap: 8px; align-items: stretch; }
+  @media (min-width: 540px) and (max-width: 768px) {
+    .ileague-wrap .m-court-grid { grid-template-columns: 1fr 1fr; }
+  }
+  .ileague-wrap .m-court-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; justify-content: space-between; }
+  .ileague-wrap .m-court-label { display: inline-block; align-self: flex-start; font-size: 0.69rem; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #dbeafe; padding: 1px 8px; border-radius: 6px; margin-bottom: 6px; }
+  .ileague-wrap .m-court-label.i2 { color: #059669; background: #ecfdf5; border-color: #d1fae5; }
+  .ileague-wrap .m-versus { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.81rem; font-weight: 700; margin-bottom: 7px; }
+  .ileague-wrap .m-team { flex: 1; word-break: break-word; line-height: 1.35; }
+  .ileague-wrap .m-team.right { text-align: right; }
+  .ileague-wrap .m-vs-tag { font-size: 0.67rem; font-weight: 700; color: #64748b; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 6px; border-radius: 6px; flex-shrink: 0; }
+  .ileague-wrap .m-ref { font-size: 0.72rem; color: #475569; background: #f8fafc; padding: 5px 8px; border-radius: 6px; border-left: 3px solid #94a3b8; }
+  @media (max-width: 768px) {
+    .ileague-wrap { padding: 10px; font-size: 12.5px; }
+    .ileague-wrap .desktop-table-view { display: none; }
+    .ileague-wrap .mobile-card-view { display: block; }
+  }
+  @media print {
+    .il-tabs { display: none !important; }
+    .ileague-wrap .desktop-table-view { display: block !important; }
+    .ileague-wrap .mobile-card-view { display: none !important; }
+    .ileague-wrap * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .ileague-wrap { padding: 0; }
+    .ileague-wrap .table-responsive { overflow: visible; break-inside: avoid; page-break-inside: avoid; margin-bottom: 2.2mm; box-shadow: none; }
+    .ileague-wrap table { min-width: 0; font-size: 8.5px; line-height: 1.18; }
+    .ileague-wrap th, .ileague-wrap td { padding: 2px 3px; }
+    .ileague-wrap .div-title { margin: 0 0 2.2mm; padding: 3px 10px; font-size: 12px; }
+    .ileague-wrap .section-header-i1, .ileague-wrap .section-header-i2, .ileague-wrap .section-header-po { font-size: 8.5px; }
+    .ileague-wrap .sub-header, .ileague-wrap .round-label-cell, .ileague-wrap .ref-cell { font-size: 8px; }
+    .ileague-wrap .vs-cell { font-size: 6.5px; padding: 2px 0; white-space: nowrap; }
+    .ileague-title { font-size: 13px; margin-bottom: 2px; padding-bottom: 4px; }
+    .ileague-updated { margin-bottom: 3mm; }
+    #ileague-panel-i1 + #ileague-panel-i2 { break-before: page; page-break-before: always; }
+    /* 印刷でも画面と同じ色に（グラデーションは単色に置き換え） */
+    .ileague-wrap .section-header-i1 { background: #dbeafe !important; }
+    .ileague-wrap .section-header-i2 { background: #d1fae5 !important; }
+    .ileague-wrap .section-header-po { background: #ffedd5 !important; }
+    .ileague-wrap .reserve-bar { margin: -1mm 0 2.2mm; padding: 1.5px 8px; font-size: 9px; border-radius: 4px; }
+    .ileague-wrap .div-title.i1 { background: #eff6ff !important; color: #1e40af !important; }
+    .ileague-wrap .div-title.i2 { background: #ecfdf5 !important; color: #065f46 !important; }
+  }
+</style>`;
+
+  const todayStr = new Date().toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' });
+  const snippet = `${styleBlock}
+<div class="ileague-wrap">
+  <h2 class="ileague-title">${escapeHtml(titleText)}</h2>
+  <div class="ileague-updated">更新日：${todayStr}</div>
+  ${tabNavHtml}
+  ${bodyInner}
+</div>`;
+
+  if (!fullDocument) {
+    return snippet;
+  }
+
+  return `<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHtml(titleText)}</title>
+<style>@page { size: A4 landscape; margin: 8mm; }</style>
+</head>
+<body style="margin:0; background:#f8fafc;">
+${opts.print ? `<style>
+  .print-bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; background: #0f172a; color: #fff; font-family: "メイリオ", Meiryo, sans-serif; font-size: 13px; }
+  .print-bar button { background: #2563eb; color: #fff; border: none; border-radius: 8px; padding: 7px 16px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  @media print { .print-bar { display: none !important; } body { background: #fff !important; } }
+</style>
+<div class="print-bar">
+  <button type="button" onclick="window.print()">🖨️ 印刷 / PDF</button>
+  <span>印刷画面が開かないときは、このボタンを押してください。用紙はA4・横がおすすめです。</span>
+</div>
+<script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 400); });<\/script>` : ''}
+${snippet}
+</body>
+</html>`;
+}
+
+// ==========================================
+// アプリ（Claude）・Googleサイト・普通のファイルのどれでも動くようにする共通の仕組み
+// ==========================================
+// 埋め込み（Googleサイトやアプリの画面）の中で動いているか
+function isEmbedded() {
+  try { return window.self !== window.top; } catch (e) { return true; }
+}
+
+// Claudeのアプリとして開いているか
+function inClaudeApp() { return !!(window.claude && typeof window.claude.use === 'function'); }
+
+// Claudeのアプリ機能（保存・デスクトップ）を取り出す。普通にファイルで開いたときは null
+const __caps = {};
+function getCap(name, waitMs = 4000) {
+  if (!inClaudeApp()) return Promise.resolve(null);
+  if (!__caps[name]) __caps[name] = Promise.resolve().then(() => window.claude.use(name)).catch(() => null);
+  return Promise.race([__caps[name], new Promise(r => setTimeout(() => r(null), waitMs))]);
+}
+
+// 今日の日付（その場所の日付）
+function localDateStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// ファイル保存。アプリでは保存の確認画面が出る。保存できたら true
+async function saveFile(filename, data, mime) {
+  if (inClaudeApp()) {
+    const dl = await getCap('downloads');
+    if (!dl) { showMessage('この画面ではファイルを保存できません。Claudeのデスクトップアプリかブラウザで、このアプリのページを開いてお試しください。', true); return false; }
+    try { await dl.save({ filename, data }); return true; }
+    catch (e) {
+      const code = e && e.code;
+      if (code === 'declined') showMessage('保存を取りやめました。');
+      else if (code === 'rate_limited') showMessage('保存の確認画面がすでに開いています。少し待ってからもう一度押してください。', true);
+      else showMessage('ファイルを保存できませんでした。', true);
+      return false;
+    }
+  }
+  try {
+    const blob = new Blob([data], { type: mime || 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    return true;
+  } catch (e) {
+    showMessage('ファイルを保存できませんでした。', true);
+    return false;
+  }
+}
+
+// この画面で印刷できるなら印刷の方法を返す（できなければ null）
+// ・インストールしたアプリ：アプリ専用の印刷
+// ・普通に開いたファイル：ブラウザの印刷
+// ・アプリのページやGoogleサイトなどの枠の中：直接は印刷できない
+async function getPrinter() {
+  const dt = await getCap('desktop', 2500);
+  if (dt && dt.window && typeof dt.window.print === 'function') return { run: () => dt.window.print(), desktop: true };
+  if (!isEmbedded()) return { run: () => window.print(), desktop: false };
+  return null;
+}
+
+// 直接印刷できない画面での印刷。
+// Googleサイトなどでは新しいタブに印刷用ページを開き、アプリのページでは印刷用ファイルを保存する
+async function printElsewhere(kind, bodyHtml, pageCss, title) {
+  const mainCss = (document.querySelector('head style') || {}).textContent || '';
+  const doc = `<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHtml(title || '印刷')}</title>
+<style>${mainCss}</style>
+<style>${pageCss || ''}</style>
+<style>
+  #printRoot { display: block !important; }
+  .print-bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; margin: -16px -16px 16px; background: #0f172a; color: #fff; font-size: 13px; }
+  .print-bar button { background: #2563eb; color: #fff; border: none; }
+  @media print { .print-bar { display: none !important; } }
+</style>
+</head>
+<body class="${kind || ''}">
+<div class="print-bar"><button type="button" onclick="window.print()">🖨️ 印刷 / PDF</button><span>印刷画面が開かないときは、このボタンを押してください。</span></div>
+${bodyHtml}
+<script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 400); });<\/script>
+</body>
+</html>`;
+
+  if (!inClaudeApp()) {
+    let w = null;
+    try { w = window.open('', '_blank'); } catch (e) { w = null; }
+    if (w) {
+      try {
+        w.document.open(); w.document.write(doc); w.document.close();
+        showMessage('新しいタブに印刷用のページを開きました。印刷画面からPDF保存もできます。');
+        return;
+      } catch (e) { try { w.close(); } catch (e2) { /* 何もしない */ } }
+    }
+  }
+  const name = String(title || '印刷').replace(/[\\/:*?"<>|]/g, '_') + '_印刷用.html';
+  if (await saveFile(name, doc, 'text/html;charset=utf-8')) {
+    showMessage('この画面では直接印刷できないため、印刷用のファイルを保存しました。保存したファイルを開くと印刷画面が出ます（PDF保存もできます）。');
+  }
+}
+
+// 対戦表の印刷
+async function printSchedule() {
+  const pr = await getPrinter();
+  if (pr) {
+    try { await pr.run(); } catch (e) { showMessage('印刷画面を開けませんでした。もう一度押してください。', true); }
+    return;
+  }
+  const card = document.querySelector('#scheduleViewPanel .card');
+  const body = `<div class="container"><div id="scheduleViewPanel" class="view-panel"><div class="card">${card ? card.innerHTML : ''}</div></div></div>`;
+  const yr = String(state.fiscalYear || '').trim();
+  await printElsewhere('', body, '', `iリーグ対戦表_${yr ? yr + '年度_' : ''}${state.term || ''}`);
+}
+
+// 「アプリとしてインストール」ボタン
+async function installApp() {
+  const dt = await getCap('desktop', 2500);
+  if (!dt || !dt.install) return;
+  try {
+    const st = await dt.install.state();
+    const res = (st === 'installed' && dt.install.open) ? await dt.install.open() : await dt.install.request();
+    if (res === 'installed') showMessage('アプリをインストールしました。Claudeのデスクトップアプリから開けます。');
+    else if (res === 'failed' || res === 'unavailable') showMessage('インストールできませんでした。', true);
+    refreshInstallButton();
+  } catch (e) {
+    showMessage('インストールできませんでした。', true);
+  }
+}
+
+async function refreshInstallButton() {
+  const btn = document.getElementById('installAppBtn');
+  if (!btn) return;
+  const dt = await getCap('desktop', 60000);
+  if (!dt || dt.window || !dt.install) { btn.style.display = 'none'; return; }
+  let st = 'unavailable';
+  try { st = await dt.install.state(); } catch (e) { /* 何もしない */ }
+  if (st === 'available') { btn.textContent = '🖥️ アプリとしてインストール'; btn.style.display = ''; }
+  else if (st === 'installed' && dt.install.open) { btn.textContent = '🖥️ アプリを開く'; btn.style.display = ''; }
+  else btn.style.display = 'none';
+}
+
+// アプリのアイコン（256px）
+function drawAppIcon() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const r = 56;
+  g.beginPath();
+  g.moveTo(r, 0); g.arcTo(256, 0, 256, 256, r); g.arcTo(256, 256, 0, 256, r); g.arcTo(0, 256, 0, 0, r); g.arcTo(0, 0, 256, 0, r);
+  g.closePath();
+  const grad = g.createLinearGradient(0, 0, 256, 256);
+  grad.addColorStop(0, '#0f172a'); grad.addColorStop(1, '#1d4ed8');
+  g.fillStyle = grad; g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 6;
+  for (let y = 70; y <= 190; y += 40) { g.beginPath(); g.moveTo(36, y); g.lineTo(220, y); g.stroke(); }
+  g.beginPath(); g.arc(128, 128, 62, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill();
+  g.lineWidth = 5; g.strokeStyle = '#0f172a'; g.stroke();
+  const pent = (cx, cy, rr, rot) => { g.beginPath(); for (let i = 0; i < 5; i++) { const a = rot + i * 2 * Math.PI / 5; g[i ? 'lineTo' : 'moveTo'](cx + rr * Math.cos(a), cy + rr * Math.sin(a)); } g.closePath(); g.fillStyle = '#0f172a'; g.fill(); };
+  pent(128, 128, 22, -Math.PI / 2);
+  for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; pent(128 + 50 * Math.cos(a), 128 + 50 * Math.sin(a), 13, a + Math.PI / 2); }
+  return c.toDataURL('image/png');
+}
+
+function refreshExportHtmlPreview() {
+  const area = document.getElementById('exportHtmlCodeArea');
+  if (area) {
+    area.value = buildPublishedHTML(false);
+  }
+}
+
+async function downloadPublishedHTML() {
+  if (!(await confirmExportWarnings())) return;
+  const fullHtml = buildPublishedHTML(true);
+  const targetDiv = document.getElementById('exportTargetDiv').value;
+  const yTag = state.fiscalYear ? `${state.fiscalYear}年度_` : '';
+  const tTag = state.term ? `${state.term}_` : '';
+  const suffix = targetDiv === 'all' ? '全日程' : (targetDiv === 'i1' ? '1部_i1' : '2部_i2');
+  if (await saveFile(`${yTag}iリーグ対戦表_${tTag}${suffix}.html`, fullHtml, "text/html;charset=utf-8")) {
+    showMessage("ホームページ掲載用のHTMLファイルを保存しました。");
+  }
+}
+
+async function copyPublishedHTML() {
+  if (!(await confirmExportWarnings())) return;
+  const area = document.getElementById('exportHtmlCodeArea');
+  const text = buildPublishedHTML(false);
+  area.value = text;
+  const done = () => showMessage("ホームページ埋め込み用のHTMLコードをクリップボードにコピーしました。");
+  const fallback = () => {
+    try {
+      area.select();
+      area.setSelectionRange(0, 999999);
+      if (document.execCommand('copy')) done();
+      else showMessage("コピーに失敗しました。表示されたコードを手動で選択してコピーしてください。", true);
+    } catch (e) {
+      showMessage("コピーに失敗しました。表示されたコードを手動で選択してコピーしてください。", true);
+    }
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done).catch(fallback);
+  } else {
+    fallback();
+  }
+}
+
+function loadSampleData() {
+  state.fiscalYear = "2026";
+  state.term = "前期";
+  state.venues = [...DEFAULT_VENUES];
+  state.i1Teams = [
+    "FC REGISTA TSUKUBA", "REPLO FC", "FCラソス水戸", "FOURWINDS FC MOSA",
+    "鹿島アントラーズつくばJr", "MAENO D2C", "古河SS", "カシマアカデミー"
+  ];
+  state.i2Teams = [
+    "古河JSC", "鹿島アントラーズJr", "鹿島アントラーズノルテJr", "ラソスマキシモ",
+    "横瀬SSS", "FC COLORZ", "ポルターラ水戸", "YS FC"
+  ];
+  SCHEDULE_TEMPLATE.forEach(sec => {
+    state.meta[sec.id] = createSampleMetaForSection(sec);
+  });
+  state.reserve = createDefaultReserve();
+  state.reserve.i1 = { date: '2026-05-16', venue: 'IFAフットボールセンター' };
+  state.reserve.i2 = { date: '2026-05-16', venue: 'ヒロサワ運動公園' };
+  state.playoff = createDefaultPlayoff();
+  state.playoff.date = '2026-06-07';
+  state.playoff.reserveDate = '2026-06-20';
+  state.playoff.venueL = 'IFAフットボールセンター';
+  state.playoff.venueR = 'IFAフットボールセンター';
+  allowSave = true;
+  state.dateYear = 2026;
+  state.exportTitleCustom = null;
+  renderInputs();
+  updateSeasonInfo();
+  showMessage("2026年度 前期のサンプルチームと日程を読み込みました。");
+}
+
+async function exportCSV() {
+  const rows = [];
+  rows.push(["年度", state.fiscalYear || "", "期", state.term || ""]);
+  rows.push([]);
+
+  rows.push(["番号", "会場マスタ", "", ""]);
+  state.venues.forEach((v, idx) => {
+    rows.push([idx + 1, v, "", ""]);
+  });
+  rows.push([]);
+
+  const yPrefix = state.fiscalYear ? `${state.fiscalYear}` : "";
+  const tSuffix = state.term ? `${state.term}` : "";
+  rows.push(["番号", "1部(i1)参加チーム", "2部(i2)参加チーム", `${yPrefix}U-12サッカーリーグ（i1、i2リーグ）${tSuffix}参加チーム名`]);
+  for (let i = 0; i < 8; i++) {
+    rows.push([i + 1, state.i1Teams[i] || "", state.i2Teams[i] || "", ""]);
+  }
+  rows.push([]);
+
+  rows.push([
+    `${yPrefix}U-12リーグIBARAKI(iリーグ)対戦表（i1${tSuffix}）`, "", "", "A面(i1)", "", "", "", "", "", "", "", "", "B面(i1)", "", "", "", "", "", "", "",
+    `${yPrefix}U-12リーグIBARAKI(iリーグ)対戦表（i2${tSuffix}）`, "", "", "C面(i2)", "", "", "", "", "", "", "", "", "D面(i2)", "", "", "", "", "", "", ""
+  ]);
+
+  SCHEDULE_TEMPLATE.forEach(sec => {
+    const m = state.meta[sec.id];
+    const roundTitle = tSuffix ? `${tSuffix}\n${sec.label}` : sec.label;
+    rows.push([
+      roundTitle, "", "", "A面(i1)", "", "", "", "", "", "", "", "", "B面(i1)", "", "", "", "", "", "", "",
+      roundTitle, "", "", "C面(i2)", "", "", "", "", "", "", "", "", "D面(i2)", "", "", "", "", "", "", ""
+    ]);
+    rows.push([
+      "", "", "", "", "対戦", "", "", "", "審判", "", "", "", "対戦", "", "", "", "審判", "", "", "",
+      "", "", "", "", "対戦", "", "", "", "審判", "", "", "", "対戦", "", "", "", "審判", "", "", ""
+    ]);
+    rows.push([
+      m.dateI1, "会場", "", m.venueA, "", "", "", "", "", "", "", "", m.venueB, "", "", "", "", "", "", "",
+      m.dateI2, "会場", "", m.venueC, "", "", "", "", "", "", "", "", m.venueD, "", "", "", "", "", "", ""
+    ]);
+    rows.push([
+      "", "会場責任ﾁｰﾑ", "", m.respA, "", "", "", "", "", "", "", "", m.respB, "", "", "", "", "", "", "",
+      "", "会場責任ﾁｰﾑ", "", m.respC, "", "", "", "", "", "", "", "", m.respD, "", "", "", "", "", "", ""
+    ]);
+
+    sec.matches.forEach((match, idx) => {
+      const c1 = match.court1;
+      const c2 = match.court2;
+      const timeI1 = (m.timesI1 && m.timesI1[idx]) ? m.timesI1[idx] : match.time;
+      const timeI2 = (m.timesI2 && m.timesI2[idx]) ? m.timesI2[idx] : match.time;
+      rows.push([
+        "", match.no, timeI1,
+        c1.h, getTeamName('i1', c1.h), "vs", c1.a, getTeamName('i1', c1.a),
+        c1.r1, getTeamName('i1', c1.r1), c1.r2, getTeamName('i1', c1.r2),
+        c2.h, getTeamName('i1', c2.h), "vs", c2.a, getTeamName('i1', c2.a),
+        c2.r1, getTeamName('i1', c2.r1), c2.r2, getTeamName('i1', c2.r2),
+        match.no, timeI2,
+        c1.h, getTeamName('i2', c1.h), "vs", c1.a, getTeamName('i2', c1.a),
+        c1.r1, getTeamName('i2', c1.r1), c1.r2, getTeamName('i2', c1.r2),
+        c2.h, getTeamName('i2', c2.h), "vs", c2.a, getTeamName('i2', c2.a),
+        c2.r1, getTeamName('i2', c2.r1), c2.r2, getTeamName('i2', c2.r2)
+      ]);
+    });
+    rows.push([]);
+  });
+
+  rows.push(["会場使用料金", "節ID", "入力方法", "1部料金", "2部料金", "合算料金", "1部担当", "1部各チーム", "2部担当", "2部各チーム", "備考"]);
+  SCHEDULE_TEMPLATE.forEach(sec => {
+    const f = getFee(sec.id);
+    rows.push(["会場使用料金", sec.id, f.mode || "", f.f1 || "", f.f2 || "", f.fs || "", f.o[0] || "", f.o[1] || "", f.o[2] || "", f.o[3] || "", f.note || ""]);
+  });
+  rows.push([]);
+
+  rows.push(["予備日", "1部(i1)", state.reserve.i1.date, state.reserve.i1.venue]);
+  rows.push(["予備日", "2部(i2)", state.reserve.i2.date, state.reserve.i2.venue]);
+  rows.push([]);
+
+  const pf = state.playoff;
+  rows.push(["出場決定戦", "表示", pf.show ? "する" : "しない", "名称", pf.title]);
+  rows.push(["", "開催日", pf.date, "予備日", pf.reserveDate]);
+  rows.push(["", "会場", pf.venueL, pf.venueR]);
+  rows.push(["", "時間", ...pf.times]);
+  rows.push([]);
+
+  const csvContent = "\uFEFF" + rows.map(r => r.map(cell => {
+    const s = String(cell ?? "");
+    return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g, '""')}"` : s;
+  }).join(",")).join("\r\n");
+
+  const yTag = state.fiscalYear ? `${state.fiscalYear}年度_` : '';
+  const tTag = state.term ? `${state.term}_` : '';
+  if (await saveFile(`${yTag}iリーグ対戦表_${tTag}${localDateStr()}.csv`, csvContent, "text/csv;charset=utf-8")) {
+    showMessage("CSVファイルを保存しました。");
+  }
+}
+
+// ==========================================
+// goalnote取込用 Excel（.xlsx）保存
+// 添付様式：シート「登録チーム」「１部」「２部」
+// 列：節 / 試合名 / 開催日 / キックオフ時刻 / チーム1名(ホーム・左・上) / チーム2名(ビジター・右・下) / 会場名
+// ==========================================
+const GN_CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function gnCrc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = GN_CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+// 無圧縮ZIP（Excelはこれで開けます）
+function gnBuildZip(files) {
+  const enc = new TextEncoder();
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  files.forEach(f => {
+    const name = enc.encode(f.name);
+    const data = typeof f.data === 'string' ? enc.encode(f.data) : f.data;
+    const crc = gnCrc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+    lh.setUint16(8, 0, true); lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+    lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+    ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true);
+    ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), name);
+    offset += 30 + name.length + data.length;
+  });
+  const cdSize = central.reduce((s, p) => s + p.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  const all = [...parts, ...central, new Uint8Array(end.buffer)];
+  const out = new Uint8Array(all.reduce((s, p) => s + p.length, 0));
+  let pos = 0;
+  all.forEach(p => { out.set(p, pos); pos += p.length; });
+  return out;
+}
+
+function gnXmlEsc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function gnColName(i) { return String.fromCharCode(65 + i); }
+
+// セル定義 { v: 値, t: 'str' | 'num', s: スタイル番号 }
+function gnSheetXml(rows, colWidths, merges) {
+  const cols = colWidths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
+  const body = rows.map((row, r) => {
+    const cells = row.map((c, ci) => {
+      if (!c) return '';
+      const ref = gnColName(ci) + (r + 1);
+      const s = c.s ? ` s="${c.s}"` : '';
+      if (c.v === '' || c.v === null || c.v === undefined) return `<c r="${ref}"${s}/>`;
+      if (c.t === 'num') return `<c r="${ref}"${s}><v>${c.v}</v></c>`;
+      return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${gnXmlEsc(c.v)}</t></is></c>`;
+    }).join('');
+    return `<row r="${r + 1}">${cells}</row>`;
+  }).join('');
+  const mergeXml = merges && merges.length
+    ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '';
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><cols>${cols}</cols><sheetData>${body}</sheetData>${mergeXml}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
+}
+
+// スタイル番号：1=タイトル(赤枠) 2=見出し左端 3=見出し中 4=見出し右端 5=本文 6=日付 7=時刻 8=注意書き(赤字) 9=表(登録チーム)見出し
+const GN_STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="3"><font><sz val="11"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font><font><b/><sz val="11"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font><font><b/><sz val="11"/><color rgb="FFFF0000"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="6">
+<border><left/><right/><top/><bottom/><diagonal/></border>
+<border><left style="thick"><color rgb="FFFF0000"/></left><right style="thick"><color rgb="FFFF0000"/></right><top style="thick"><color rgb="FFFF0000"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border>
+<border><left style="thick"><color rgb="FFFF0000"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thick"><color rgb="FFFF0000"/></bottom><diagonal/></border>
+<border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thick"><color rgb="FFFF0000"/></bottom><diagonal/></border>
+<border><left style="thin"><color auto="1"/></left><right style="thick"><color rgb="FFFF0000"/></right><top style="thin"><color auto="1"/></top><bottom style="thick"><color rgb="FFFF0000"/></bottom><diagonal/></border>
+<border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border>
+</borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="10">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="2" borderId="2" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="2" borderId="3" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="2" borderId="4" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="5" xfId="0" applyBorder="1"/>
+<xf numFmtId="14" fontId="0" fillId="0" borderId="5" xfId="0" applyNumberFormat="1" applyBorder="1"/>
+<xf numFmtId="20" fontId="0" fillId="0" borderId="5" xfId="0" applyNumberFormat="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="5" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="標準" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+// 'YYYY-MM-DD' → Excelの日付シリアル値
+function gnDateSerial(iso) {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  return Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000);
+}
+
+// 'HH:MM' → Excelの時刻（1日=1）
+function gnTimeSerial(t) {
+  const m = String(t || '').match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  return +((+m[1] * 60 + +m[2]) / 1440).toFixed(10);
+}
+
+// 会場名：添付様式に合わせ「会場責任チーム（会場）」の形にする（責任チームが未定などの時は会場名のみ）
+function gnVenueLabel(venue, resp) {
+  const v = (venue || '').trim();
+  const r = (resp || '').trim();
+  const realResp = r && r !== '未定' && r !== 'リーグ戦部会';
+  if (v && realResp) return `${r}（${v}）`;
+  return v || (realResp ? r : '');
+}
+
+function gnDivisionRows(div, divLabel) {
+  const term = (state.term || '').trim();
+  const rows = [];
+  rows.push([
+    { v: `U-12サッカーリーグ IBARAKI（iリーグ）【${divLabel}${term}】`, s: 1 },
+    { v: '', s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }, { v: '', s: 1 },
+    { v: '←赤い枠内はコピーしない', s: 8 }
+  ]);
+  const heads = ['節', '試合名', '開催日', 'キックオフ時刻', 'チーム1名(ホーム・左・上)', 'チーム2名(ビジター・右・下)', '会場名'];
+  rows.push(heads.map((h, i) => ({ v: h, s: i === 0 ? 2 : (i === heads.length - 1 ? 4 : 3) })));
+
+  SCHEDULE_TEMPLATE.forEach(sec => {
+    const m = state.meta[sec.id];
+    const setsuNo = parseInt(sec.label.replace(/[^0-9]/g, ''), 10);
+    const date = div === 'i1' ? m.dateI1 : m.dateI2;
+    const times = div === 'i1' ? m.timesI1 : m.timesI2;
+    const courts = div === 'i1'
+      ? [{ key: 'court1', venue: m.venueA, resp: m.respA }, { key: 'court2', venue: m.venueB, resp: m.respB }]
+      : [{ key: 'court1', venue: m.venueC, resp: m.respC }, { key: 'court2', venue: m.venueD, resp: m.respD }];
+    const ds = gnDateSerial(date);
+    // 添付様式と同じく、会場（面）ごとにまとめて並べる
+    courts.forEach(ct => {
+      const venueText = gnVenueLabel(ct.venue, ct.resp);
+      sec.matches.forEach((match, idx) => {
+        const c = match[ct.key];
+        const ts = gnTimeSerial((times && times[idx]) || match.time);
+        rows.push([
+          isNaN(setsuNo) ? { v: sec.label, s: 5 } : { v: setsuNo, t: 'num', s: 5 },
+          { v: '', s: 5 },
+          ds === null ? { v: '', s: 6 } : { v: ds, t: 'num', s: 6 },
+          ts === null ? { v: '', s: 7 } : { v: ts, t: 'num', s: 7 },
+          { v: getTeamName(div, c.h), s: 5 },
+          { v: getTeamName(div, c.a), s: 5 },
+          { v: venueText, s: 5 }
+        ]);
+      });
+    });
+  });
+  return rows;
+}
+
+function buildGoalnoteXlsx() {
+  const teamRows = [[{ v: '', s: 9 }, { v: '１部', s: 9 }, { v: '２部', s: 9 }]];
+  for (let i = 0; i < 8; i++) {
+    teamRows.push([
+      { v: i + 1, t: 'num', s: 5 },
+      { v: (state.i1Teams[i] || '').trim(), s: 5 },
+      { v: (state.i2Teams[i] || '').trim(), s: 5 }
+    ]);
+  }
+  const divWidths = [5, 17.7, 11.4, 13.5, 26, 26, 36, 24];
+  const sheets = [
+    { name: '登録チーム', xml: gnSheetXml(teamRows, [5.6, 26, 26], []) },
+    { name: '１部', xml: gnSheetXml(gnDivisionRows('i1', '1部'), divWidths, ['A1:G1', 'H1:H2']) },
+    { name: '２部', xml: gnSheetXml(gnDivisionRows('i2', '2部'), divWidths, ['A1:G1', 'H1:H2']) }
+  ];
+
+  const files = [
+    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>` },
+    { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${gnXmlEsc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/styles.xml', data: GN_STYLES_XML },
+    ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: s.xml }))
+  ];
+  return gnBuildZip(files);
+}
+
+async function exportGoalnoteXlsx() {
+  if (!(await confirmExportWarnings())) return;
+  const bytes = buildGoalnoteXlsx();
+  const base = (state.tournamentName || '').trim()
+    || `${state.fiscalYear ? state.fiscalYear + '年度_' : ''}iリーグ${state.term ? '_' + state.term : ''}`;
+  if (await saveFile(`goalnote_${base.replace(/[\\/:*?"<>|]/g, '_')}.xlsx`, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) {
+    showMessage('goalnote取込用のExcelファイル（登録チーム・１部・２部）を保存しました。');
+  }
+}
+
+function normalizeTimeStr(raw) {
+  if (!raw) return "";
+  const m = String(raw).trim().match(/^(\d{1,2}):(\d{2})/);
+  if (m) {
+    return `${m[1].padStart(2, '0')}:${m[2]}`;
+  }
+  return "";
+}
+
+function importCSV(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const snapshot = JSON.parse(JSON.stringify(state));
+    try {
+      const text = decodeCSVBuffer(e.target.result);
+      // 前回の内容が残らないよう、日程設定を初期化（会場責任チームは「未定」）してから読み込む
+      SCHEDULE_TEMPLATE.forEach(sec => {
+        const d = createDefaultMetaForSection(sec);
+        ['respA', 'respB', 'respC', 'respD'].forEach(k => { d[k] = '未定'; });
+        state.meta[sec.id] = d;
+      });
+      state.playoff = createDefaultPlayoff();
+      state.reserve = createDefaultReserve();
+      const rows = parseCSV(text);
+      let foundTeams = false;
+
+      // 年度・期の自動検出
+      for (let r = 0; r < rows.length; r++) {
+        const row = rows[r];
+        if (row[0] && row[0].trim() === "年度") {
+          if (row[1]) state.fiscalYear = row[1].trim();
+          if (row[2] && row[2].trim() === "期" && row[3]) state.term = row[3].trim();
+          break;
+        }
+        const rowJoined = row.join(",");
+        const yearMatch = rowJoined.match(/(20\d{2})U-12/);
+        if (yearMatch) {
+          state.fiscalYear = yearMatch[1];
+        }
+        if (rowJoined.includes("後期参加チーム") || rowJoined.includes("i1後期")) {
+          state.term = "後期";
+        } else if (rowJoined.includes("前期参加チーム") || rowJoined.includes("i1前期")) {
+          state.term = "前期";
+        }
+      }
+
+      for (let r = 0; r < rows.length; r++) {
+        const row = rows[r];
+        if (row[0] && row[0].trim() === "1" && row[1] && row[1].trim() !== "") {
+          const prevRow = rows[r - 1] ? rows[r - 1].join(",") : "";
+          if (prevRow.includes("会場")) {
+            const loadedVenues = [];
+            let k = 0;
+            while (rows[r + k] && rows[r + k][0] && rows[r + k][0].trim().match(/^\d+$/) && rows[r + k][1] && rows[r + k][1].trim() !== "") {
+              loadedVenues.push(rows[r + k][1].trim());
+              k++;
+            }
+            if (loadedVenues.length > 0) {
+              state.venues = loadedVenues;
+            }
+            break;
+          }
+        }
+      }
+
+      for (let r = 0; r < rows.length; r++) {
+        const row = rows[r];
+        if (row[0] && row[0].trim() === "1" && row[1] && row[2]) {
+          const prevRow = rows[r - 1] ? rows[r - 1].join(",") : "";
+          if (prevRow.includes("参加チーム") || prevRow.includes("1部")) {
+            for (let k = 0; k < 8; k++) {
+              if (rows[r + k]) {
+                state.i1Teams[k] = (rows[r + k][1] || "").trim();
+                state.i2Teams[k] = (rows[r + k][2] || "").trim();
+              }
+            }
+            foundTeams = true;
+            break;
+          }
+        }
+        if ((!row[0] || row[0].trim() === "") && row[1] && row[1].trim() === "1" && row[2] && row[3]) {
+          const prevRow = rows[r - 1] ? rows[r - 1].join(",") : "";
+          if (prevRow.includes("1部") || prevRow.includes("参加チーム")) {
+            for (let k = 0; k < 8; k++) {
+              if (rows[r + k]) {
+                state.i1Teams[k] = (rows[r + k][2] || "").trim();
+                state.i2Teams[k] = (rows[r + k][3] || "").trim();
+              }
+            }
+            foundTeams = true;
+            break;
+          }
+        }
+      }
+
+      SCHEDULE_TEMPLATE.forEach(sec => {
+        for (let r = 0; r < rows.length; r++) {
+          const rowStr = rows[r].join(",");
+          if (rowStr.includes(sec.label)) {
+            for (let offset = 1; offset <= 8; offset++) {
+              const target = rows[r + offset];
+              if (!target) continue;
+              if (target.includes("会場")) {
+                const vIdx = target.indexOf("会場");
+                const nd1 = normalizeDateStr(target[0]);
+                if (nd1) state.meta[sec.id].dateI1 = nd1;
+                if (target[vIdx + 2]) {
+                  const vA = target[vIdx + 2].trim();
+                  state.meta[sec.id].venueA = vA;
+                  if (vA && !state.venues.includes(vA)) state.venues.push(vA);
+                }
+                if (target[vIdx + 11]) {
+                  const vB = target[vIdx + 11].trim();
+                  state.meta[sec.id].venueB = vB;
+                  if (vB && !state.venues.includes(vB)) state.venues.push(vB);
+                } else if (target[vIdx + 2]) {
+                  state.meta[sec.id].venueB = target[vIdx + 2].trim();
+                }
+
+                const secondVIdx = target.indexOf("会場", vIdx + 1);
+                if (secondVIdx !== -1) {
+                  const nd2 = normalizeDateStr(target[secondVIdx - 1]);
+                  if (nd2) state.meta[sec.id].dateI2 = nd2;
+                  if (target[secondVIdx + 2]) {
+                    const vC = target[secondVIdx + 2].trim();
+                    state.meta[sec.id].venueC = vC;
+                    if (vC && !state.venues.includes(vC)) state.venues.push(vC);
+                  }
+                  if (target[secondVIdx + 11]) {
+                    const vD = target[secondVIdx + 11].trim();
+                    state.meta[sec.id].venueD = vD;
+                    if (vD && !state.venues.includes(vD)) state.venues.push(vD);
+                  } else if (target[secondVIdx + 2]) {
+                    state.meta[sec.id].venueD = target[secondVIdx + 2].trim();
+                  }
+                }
+              }
+              if (target.includes("会場責任ﾁｰﾑ") || target.includes("会場責任チーム")) {
+                const rIdx = target.findIndex(c => c.includes("会場責任"));
+                if (target[rIdx + 2]) state.meta[sec.id].respA = target[rIdx + 2].trim();
+                if (target[rIdx + 11]) state.meta[sec.id].respB = target[rIdx + 11].trim();
+                else if (target[rIdx + 2]) state.meta[sec.id].respB = target[rIdx + 2].trim();
+
+                const secondRIdx = target.findIndex((c, idx) => idx > rIdx && c.includes("会場責任"));
+                if (secondRIdx !== -1) {
+                  if (target[secondRIdx + 2]) state.meta[sec.id].respC = target[secondRIdx + 2].trim();
+                  if (target[secondRIdx + 11]) state.meta[sec.id].respD = target[secondRIdx + 11].trim();
+                  else if (target[secondRIdx + 2]) state.meta[sec.id].respD = target[secondRIdx + 2].trim();
+                }
+              }
+              // 試合時間の読み込み
+              sec.matches.forEach((match, mIdx) => {
+                if (target[1] && target[1].trim() === match.no) {
+                  const t1 = normalizeTimeStr(target[2]);
+                  if (t1) state.meta[sec.id].timesI1[mIdx] = t1;
+                  if (target[21] && target[21].trim() === match.no) {
+                    const t2 = normalizeTimeStr(target[22]);
+                    if (t2) state.meta[sec.id].timesI2[mIdx] = t2;
+                  }
+                }
+              });
+            }
+            break;
+          }
+        }
+      });
+
+      // 会場使用料金の読み込み
+      state.fees = {};
+      rows.forEach(r => {
+        if (r[0] === '会場使用料金' && r[1] && SCHEDULE_TEMPLATE.some(s => s.id === r[1])) {
+          state.fees[r[1]] = { mode: r[2] || '', f1: r[3] || '', f2: r[4] || '', fs: r[5] || '', o: [r[6] || '', r[7] || '', r[8] || '', r[9] || ''], note: r[10] || '' };
+        }
+      });
+
+      // 予備日の読み込み
+      rows.forEach(row => {
+        if ((row[0] || '').trim() !== '予備日') return;
+        const tag = (row[1] || '').trim();
+        const d = (tag.includes('i2') || tag.includes('2部')) ? 'i2' : 'i1';
+        state.reserve[d].date = normalizeDateStr(row[2]);
+        const v = (row[3] || '').trim();
+        state.reserve[d].venue = v;
+        if (v && !state.venues.includes(v)) state.venues.push(v);
+      });
+
+      // 全日本県大会出場決定戦の読み込み
+      for (let r = 0; r < rows.length; r++) {
+        const head = (rows[r][0] || '').trim();
+        if (head !== '出場決定戦' && !PLAYOFF_TEMPLATE.titles.includes(head)) continue;
+        if ((rows[r][1] || '').trim() === '表示') state.playoff.show = (rows[r][2] || '').trim() !== 'しない';
+        state.playoff.title = ((rows[r][3] || '').trim() === '名称' && (rows[r][4] || '').trim())
+          ? rows[r][4].trim() : playoffTitleForTerm(state.term);
+        for (let k = 1; k <= 4 && rows[r + k]; k++) {
+          const row = rows[r + k];
+          const label = (row[1] || '').trim();
+          if (label === '開催日') {
+            state.playoff.date = normalizeDateStr(row[2]);
+            state.playoff.reserveDate = normalizeDateStr(row[4]);
+          } else if (label === '会場') {
+            ['venueL', 'venueR'].forEach((key, i) => {
+              const v = (row[2 + i] || '').trim();
+              state.playoff[key] = v;
+              if (v && !state.venues.includes(v)) state.venues.push(v);
+            });
+          } else if (label === '時間') {
+            state.playoff.times = state.playoff.times.map((t, i) => normalizeTimeStr(row[2 + i]) || t);
+          }
+        }
+        break;
+      }
+
+      if (!rows.some(row => ['出場決定戦', ...PLAYOFF_TEMPLATE.titles].includes((row[0] || '').trim()))) {
+        state.playoff.title = playoffTitleForTerm(state.term);
+      }
+
+      if (foundTeams) {
+        const dy = parseInt(String(state.meta.r12.dateI1 || '').slice(0, 4), 10);
+        state.dateYear = dy || parseInt(state.fiscalYear, 10) || state.dateYear;
+        state.exportTitleCustom = null;
+        renderInputs();
+        updateSeasonInfo();
+        showMessage(`CSVファイルから（${state.fiscalYear}年度 ${state.term}）の会場・参加チーム・日程を読み込みました。CSVに無い会場責任チームは「未定」になっています。`);
+      } else {
+        state = snapshot;
+        renderInputs();
+        updateSeasonInfo();
+        showMessage("1部・2部の参加チーム行が見つかりませんでした。形式を確認してください（読み込み前の内容はそのまま残しています）。", true);
+      }
+    } catch (err) {
+      state = snapshot;
+      renderInputs();
+      updateSeasonInfo();
+      showMessage("CSVファイルの解析中にエラーが発生しました（読み込み前の内容はそのまま残しています）。", true);
+    }
+    event.target.value = "";
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function decodeCSVBuffer(buf) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+  } catch (e) {
+    try { return new TextDecoder('shift_jis').decode(buf); }
+    catch (e2) { return new TextDecoder('utf-8').decode(buf); }
+  }
+}
+
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(cell);
+        cell = "";
+      } else if (ch === '\r' && next === '\n') {
+        row.push(cell);
+        rows.push(row);
+        row = [];
+        cell = "";
+        i++;
+      } else if (ch === '\n' || ch === '\r') {
+        row.push(cell);
+        rows.push(row);
+        row = [];
+        cell = "";
+      } else {
+        cell += ch;
+      }
+    }
+  }
+  if (cell !== "" || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
+}
+
+// ==========================================
+// 会場使用料金の入力・領収書／会場使用料一覧の印刷
+// ==========================================
+const RC_DEFAULT = { org1: '公益財団法人　茨城県サッカー協会', org2: '第４種委員会リーグ戦部会', memo: '会場使用料金として', withVenue: true };
+let rcSel = { sec: 'all', div: 'all', team: 'all' };
+
+function getFee(id) {
+  if (!state.fees || typeof state.fees !== 'object') state.fees = {};
+  if (!state.fees[id]) state.fees[id] = { mode: '', f1: '', f2: '', fs: '', o: ['', '', '', ''], note: '' };
+  const f = state.fees[id];
+  if (!Array.isArray(f.o)) f.o = ['', '', '', ''];
+  return f;
+}
+function getRc() {
+  if (!state.rc || typeof state.rc !== 'object') state.rc = {};
+  Object.keys(RC_DEFAULT).forEach(k => { if (state.rc[k] === undefined) state.rc[k] = RC_DEFAULT[k]; });
+  return state.rc;
+}
+function feeNum(v) {
+  const n = parseInt(String(v == null ? '' : v).replace(/[^\d]/g, ''), 10);
+  return isNaN(n) ? null : n;
+}
+function yen(n) { return (n == null || isNaN(n)) ? '' : Number(n).toLocaleString('ja-JP'); }
+function teamsOfDiv(div) { return (div === 'i1' ? state.i1Teams : state.i2Teams).map(s => String(s || '').trim()); }
+function teamCountOf(div) { const n = teamsOfDiv(div).filter(Boolean).length; return n || 8; }
+function secVenueOf(sec, div) {
+  const m = state.meta[sec.id] || {};
+  const a = (div === 'i1' ? m.venueA : m.venueC) || '', b = (div === 'i1' ? m.venueB : m.venueD) || '';
+  return (a && b && a !== b) ? a + '・' + b : (a || b);
+}
+function secRespsOf(sec, div) {
+  const m = state.meta[sec.id] || {};
+  const list = (div === 'i1' ? [m.respA, m.respB] : [m.respC, m.respD]).map(s => String(s || '').trim()).filter(s => s && s !== '未定');
+  return [...new Set(list)];
+}
+function secDateOf(sec, div) { const m = state.meta[sec.id] || {}; return (div === 'i1' ? m.dateI1 : m.dateI2) || ''; }
+function feeIsShared(sec) {
+  const f = getFee(sec.id);
+  if (f.mode === 'shared') return true;
+  if (f.mode === 'sep') return false;
+  const v1 = secVenueOf(sec, 'i1'), v2 = secVenueOf(sec, 'i2');
+  return !!v1 && v1 === v2;
+}
+// 1チーム当たり＝使用料金÷チーム数を10円単位で切り上げ。余り分は会場担当チームの減額にする
+function calcFee(sec) {
+  const f = getFee(sec.id), shared = feeIsShared(sec);
+  const n1 = teamCountOf('i1'), n2 = teamCountOf('i2');
+  const r1 = secRespsOf(sec, 'i1'), r2 = secRespsOf(sec, 'i2');
+  const ceil10 = x => Math.ceil(x / 10 - 1e-9) * 10;
+  const out = { shared, i1: null, i2: null, total: null, surplus: 0, n1, n2 };
+  if (shared) {
+    const fs = feeNum(f.fs);
+    if (fs !== null) {
+      const n = n1 + n2, per = ceil10(fs / n), sur = per * n - fs, k = r1.length + r2.length;
+      const red = k ? Math.floor(sur / k / 10) * 10 : 0;
+      out.total = fs; out.surplus = sur;
+      out.i1 = { fee: fs, n: n1, per, resp: per - (r1.length ? red : 0), resps: r1 };
+      out.i2 = { fee: fs, n: n2, per, resp: per - (r2.length ? red : 0), resps: r2 };
+    }
+  } else {
+    [['i1', f.f1, n1, r1], ['i2', f.f2, n2, r2]].forEach(([d, raw, n, rs]) => {
+      const fee = feeNum(raw);
+      if (fee === null) return;
+      const per = ceil10(fee / n), sur = per * n - fee, red = rs.length ? Math.floor(sur / rs.length / 10) * 10 : 0;
+      out[d] = { fee, n, per, resp: per - red, resps: rs, surplus: sur };
+    });
+  }
+  // 手入力で上書きされた支払金額
+  [['i1', 0, 1], ['i2', 2, 3]].forEach(([d, ri, ei]) => {
+    if (!out[d]) return;
+    const o1 = feeNum(f.o[ri]), o2 = feeNum(f.o[ei]);
+    if (o1 !== null) out[d].resp = o1;
+    if (o2 !== null) out[d].per = o2;
+  });
+  return out;
+}
+function secDateShort(sec) {
+  const d = secDateOf(sec, 'i1') || secDateOf(sec, 'i2');
+  const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${+m[2]}/${+m[3]}` : '';
+}
+function secLabelFW(sec) {
+  return sec.label.replace(',', '・').replace(/[0-9]/g, c => String.fromCharCode(c.charCodeAt(0) + 0xFEE0));
+}
+function dateJP(iso) {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return '';
+  const fw = s => String(s).replace(/[0-9]/g, c => String.fromCharCode(c.charCodeAt(0) + 0xFEE0));
+  const y = +m[1] - 2018;
+  return `令和${y === 1 ? '元' : fw(y)}年${fw(+m[2])}月${fw(+m[3])}日`;
+}
+
+// ---------- 入力画面 ----------
+function renderFeeInputs() {
+  const box = document.getElementById('feeInputs');
+  if (!box) return;
+  box.innerHTML = SCHEDULE_TEMPLATE.map(sec => {
+    const f = getFee(sec.id), shared = feeIsShared(sec), m = state.meta[sec.id] || {};
+    const v1 = secVenueOf(sec, 'i1') || '未設定', v2 = secVenueOf(sec, 'i2') || '未設定';
+    const r1 = secRespsOf(sec, 'i1').join('・') || '未定', r2 = secRespsOf(sec, 'i2').join('・') || '未定';
+    const inp = (k, ph) => `<input type="text" inputmode="numeric" class="num" value="${escapeHtml(f[k] || '')}" placeholder="${ph}" oninput="setFee('${sec.id}','${k}',this.value)">`;
+    const feeInputs = shared
+      ? `<div class="fee-field"><span>使用料金（1部・2部の合計・円）</span>${inp('fs', '例 14960')}</div>`
+      : `<div class="fee-field"><span>1部の使用料金（円）</span>${inp('f1', '例 20000')}</div><div class="fee-field"><span>2部の使用料金（円）</span>${inp('f2', '例 10560')}</div>`;
+    const ovr = (i, lab) => `<div class="fee-field"><span>${lab}</span><input type="text" inputmode="numeric" class="ovr" id="feeO_${sec.id}_${i}" value="${escapeHtml(f.o[i] || '')}" oninput="setFeeO('${sec.id}',${i},this.value)"></div>`;
+    return `<div class="fee-sec">
+      <h4>${escapeHtml(sec.label)}　${escapeHtml(secDateShort(sec))}</h4>
+      <div class="fee-sub">1部：${escapeHtml(v1)}（担当：${escapeHtml(r1)}）／ 2部：${escapeHtml(v2)}（担当：${escapeHtml(r2)}）<br>会場・担当チーム・開催日は「⚙️ 設定」で入力した内容を使います。</div>
+      <div class="fee-row">
+        <div class="fee-field"><span>料金の入力方法</span>
+          <select onchange="setFee('${sec.id}','mode',this.value);renderFeeInputs();renderRcPanel()">
+            <option value="" ${f.mode === '' ? 'selected' : ''}>自動（同じ会場なら合算）</option>
+            <option value="shared" ${f.mode === 'shared' ? 'selected' : ''}>1部・2部の合算で入力</option>
+            <option value="sep" ${f.mode === 'sep' ? 'selected' : ''}>1部・2部を別々に入力</option>
+          </select></div>
+        ${feeInputs}
+      </div>
+      <div class="fee-calc" id="feeCalc_${sec.id}"></div>
+      <details style="margin-top:8px"><summary style="cursor:pointer;font-size:0.78rem;color:#475569;font-weight:700">金額を手入力で直す（空欄なら自動計算）・備考</summary>
+        <div class="fee-row" style="margin-top:8px">
+          ${ovr(0, '1部 会場担当チーム')}${ovr(1, '1部 各チーム')}${ovr(2, '2部 会場担当チーム')}${ovr(3, '2部 各チーム')}
+          <div class="fee-field" style="flex:1;min-width:160px"><span>備考（一覧表に載ります）</span><input type="text" style="width:100%" value="${escapeHtml(f.note || '')}" oninput="setFee('${sec.id}','note',this.value)"></div>
+        </div>
+      </details>
+    </div>`;
+  }).join('');
+  updateFeeReadouts();
+}
+function setFee(id, key, val) {
+  getFee(id)[key] = val;
+  if (key !== 'mode') { updateFeeReadouts(); renderRcPanel(true); }
+  if (typeof saveState === 'function') saveState();
+}
+function setFeeO(id, i, val) {
+  getFee(id).o[i] = val;
+  updateFeeReadouts(); renderRcPanel(true);
+  if (typeof saveState === 'function') saveState();
+}
+function updateFeeReadouts() {
+  SCHEDULE_TEMPLATE.forEach(sec => {
+    const el = document.getElementById('feeCalc_' + sec.id);
+    if (!el) return;
+    const c = calcFee(sec);
+    const f = getFee(sec.id);
+    const parts = [];
+    if (!c.i1 && !c.i2) { el.innerHTML = '使用料金を入力すると、1チーム当たりの金額と支払金額が自動で計算されます。'; }
+    else {
+      if (c.shared && c.total !== null) parts.push(`合計 <b>${yen(c.total)}</b>円 ÷ 使用チーム数 <b>${c.n1 + c.n2}</b> ＝ 1チーム当たり <b>${yen(c.i1.per)}</b>円（10円未満切り上げ）／ 端数 ${yen(c.surplus)}円は担当チームの減額`);
+      [['i1', '1部'], ['i2', '2部']].forEach(([d, lab]) => {
+        const x = c[d];
+        if (!x) return;
+        const rs = x.resps.length ? x.resps.join('・') : '担当未定';
+        parts.push(`${lab}：${c.shared ? '' : `使用料金 ${yen(x.fee)}円 ÷ ${x.n}チーム → `}各チーム <b>${yen(x.per)}</b>円　／　会場担当（${escapeHtml(rs)}）<b>${yen(x.resp)}</b>円`);
+      });
+      if (!c.shared) {
+        if (!c.i1) parts.push('<span class="warn">1部の使用料金が未入力です</span>');
+        if (!c.i2) parts.push('<span class="warn">2部の使用料金が未入力です</span>');
+      }
+      el.innerHTML = parts.join('<br>');
+    }
+    // 手入力欄の薄い表示（自動計算値）
+    const auto = [c.i1 && c.i1.resp, c.i1 && c.i1.per, c.i2 && c.i2.resp, c.i2 && c.i2.per];
+    for (let i = 0; i < 4; i++) {
+      const inp = document.getElementById(`feeO_${sec.id}_${i}`);
+      if (!inp) continue;
+      const base = calcFeeAuto(sec);
+      inp.placeholder = base[i] != null ? yen(base[i]) : '自動';
+    }
+  });
+}
+function calcFeeAuto(sec) {
+  const f = getFee(sec.id), keep = f.o;
+  f.o = ['', '', '', ''];
+  const c = calcFee(sec);
+  f.o = keep;
+  return [c.i1 && c.i1.resp, c.i1 && c.i1.per, c.i2 && c.i2.resp, c.i2 && c.i2.per];
+}
+
+// ---------- 領収書 ----------
+function buildReceipts() {
+  const list = [];
+  SCHEDULE_TEMPLATE.forEach(sec => {
+    if (rcSel.sec !== 'all' && rcSel.sec !== sec.id) return;
+    const c = calcFee(sec);
+    ['i1', 'i2'].forEach(d => {
+      if (rcSel.div !== 'all' && rcSel.div !== d) return;
+      const x = c[d];
+      if (!x) return;
+      const names = teamsOfDiv(d);
+      names.forEach((nm, idx) => {
+        if (!nm) return;
+        if (rcSel.team !== 'all' && rcSel.team !== `${d}:${idx}`) return;
+        const isResp = x.resps.includes(nm);
+        list.push({ sec, div: d, team: nm, amount: isResp ? x.resp : x.per, date: secDateOf(sec, d), venue: secVenueOf(sec, d) });
+      });
+    });
+  });
+  return list;
+}
+function receiptHTML(r) {
+  const rc = getRc();
+  const yr = String(state.fiscalYear || '').trim();
+  const head = `${yr ? yr : ''}i リーグ${secLabelFW(r.sec)}`;
+  const paren = `（${head}${rc.withVenue && r.venue ? ' ' + r.venue : ''}）`;
+  return `<div class="rc-sheet">
+    <div class="rc-title">領収書</div>
+    <div class="rc-date">${escapeHtml(dateJP(r.date))}</div>
+    <div class="rc-to">${escapeHtml(r.team)}　御中</div>
+    <div class="rc-amt">金額　¥${yen(r.amount)}（税込）</div>
+    <div class="rc-memo">但　${escapeHtml(rc.memo)}</div>
+    <div class="rc-memo2">${escapeHtml(paren)}</div>
+    <div class="rc-ack">上記正に領収いたしました。</div>
+    <div class="rc-org1">${escapeHtml(rc.org1)}</div>
+    <div class="rc-org2">${escapeHtml(rc.org2)}</div>
+  </div>`;
+}
+function renderRcPanel(keepControls) {
+  const ctl = document.getElementById('rcControls');
+  if (!ctl) return;
+  const rc = getRc();
+  if (!keepControls) {
+    const secOpts = `<option value="all">すべての節</option>` + SCHEDULE_TEMPLATE.map(s => `<option value="${s.id}" ${rcSel.sec === s.id ? 'selected' : ''}>${escapeHtml(s.label)}（${escapeHtml(secDateShort(s))}）</option>`).join('');
+    const divOpts = [['all', '1部・2部'], ['i1', '1部のみ'], ['i2', '2部のみ']].map(([v, l]) => `<option value="${v}" ${rcSel.div === v ? 'selected' : ''}>${l}</option>`).join('');
+    let teamOpts = `<option value="all">全チーム</option>`;
+    ['i1', 'i2'].forEach(d => {
+      if (rcSel.div !== 'all' && rcSel.div !== d) return;
+      teamsOfDiv(d).forEach((nm, i) => { if (nm) teamOpts += `<option value="${d}:${i}" ${rcSel.team === `${d}:${i}` ? 'selected' : ''}>【${d === 'i1' ? '1部' : '2部'}】${escapeHtml(nm)}</option>`; });
+    });
+    ctl.innerHTML = `
+      <div class="rc-ctl">
+        <div class="fee-field"><span>節</span><select onchange="rcSel.sec=this.value;renderRcPanel()">${secOpts}</select></div>
+        <div class="fee-field"><span>部</span><select onchange="rcSel.div=this.value;rcSel.team='all';renderRcPanel()">${divOpts}</select></div>
+        <div class="fee-field"><span>宛名（チーム）</span><select onchange="rcSel.team=this.value;renderRcPanel(true)">${teamOpts}</select></div>
+      </div>
+      <div class="rc-ctl">
+        <div class="fee-field" style="flex:1;min-width:220px"><span>発行者（1行目）</span><input type="text" value="${escapeHtml(rc.org1)}" oninput="getRc().org1=this.value;renderRcPanel(true)"></div>
+        <div class="fee-field" style="flex:1;min-width:200px"><span>発行者（2行目）</span><input type="text" value="${escapeHtml(rc.org2)}" oninput="getRc().org2=this.value;renderRcPanel(true)"></div>
+        <div class="fee-field" style="flex:1;min-width:200px"><span>但し書き</span><input type="text" value="${escapeHtml(rc.memo)}" oninput="getRc().memo=this.value;renderRcPanel(true)"></div>
+        <label style="display:flex;gap:6px;align-items:center;font-size:0.8rem;font-weight:700"><input type="checkbox" ${rc.withVenue ? 'checked' : ''} onchange="getRc().withVenue=this.checked;renderRcPanel(true)">但し書きに会場名を入れる</label>
+      </div>`;
+  }
+  const list = buildReceipts();
+  document.getElementById('rcCount').textContent = list.length ? `領収書 ${list.length} 枚（A4縦・1チーム1枚）` : '領収書の対象がありません（使用料金・チーム名・会場担当を確認してください）';
+  document.getElementById('rcPreview').innerHTML = list.slice(0, 24).map(receiptHTML).join('') + (list.length > 24 ? `<div style="padding:10px;font-size:0.8rem;color:#475569">…ほか ${list.length - 24} 枚（印刷時にはすべて出ます）</div>` : '');
+}
+
+// ---------- 印刷 ----------
+function setPrintPage(css) {
+  let st = document.getElementById('dynPrintPage');
+  if (!st) { st = document.createElement('style'); st.id = 'dynPrintPage'; document.head.appendChild(st); }
+  st.textContent = css;
+}
+async function doPrintRoot(kind, html, pageCss, title) {
+  const pr = await getPrinter();
+  if (!pr) { await printElsewhere(kind, `<div id="printRoot">${html}</div>`, pageCss, title); return; }
+  const oldTitle = document.title;
+  if (title) document.title = title;
+  const root = document.getElementById('printRoot');
+  root.innerHTML = html;
+  setPrintPage(pageCss);
+  document.body.classList.add(kind);
+  const done = () => { document.title = oldTitle; document.body.classList.remove(kind); root.innerHTML = ''; setPrintPage(''); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(async () => {
+    try { await pr.run(); } catch (e) { showMessage('印刷画面を開けませんでした。もう一度押してください。', true); }
+    if (pr.desktop) done();
+  }, 80);
+}
+function printReceipts() {
+  const list = buildReceipts();
+  if (!list.length) { showMessage('印刷する領収書がありません。使用料金を入力してください。', true); return; }
+  const yr = String(state.fiscalYear || '').trim();
+  let nm = '領収書_' + (yr ? yr + '年度_' : '') + (rcSel.sec === 'all' ? '全節' : secLabelFW(SCHEDULE_TEMPLATE.find(x => x.id === rcSel.sec)));
+  if (rcSel.div !== 'all') nm += '_' + (rcSel.div === 'i1' ? '1部' : '2部');
+  if (list.length === 1) nm += '_' + list[0].team;
+  doPrintRoot('print-rc', list.map(receiptHTML).join(''), '@page{size:A4 portrait;margin:0}', nm.replace(/[\\\/:*?"<>|&#']/g, ''));
+}
+function feeTableHTML() {
+  const yr = String(state.fiscalYear || '').trim(), term = state.term || '';
+  const tables = SCHEDULE_TEMPLATE.map(sec => {
+    const f = getFee(sec.id), c = calcFee(sec);
+    const v1 = secVenueOf(sec, 'i1'), v2 = secVenueOf(sec, 'i2');
+    const rs1 = secRespsOf(sec, 'i1').join('・'), rs2 = secRespsOf(sec, 'i2').join('・');
+    const hasAny = c.i1 || c.i2;
+    const left = `${escapeHtml(term)}<br>${escapeHtml(sec.label.replace(',', '･'))}<br>${escapeHtml(secDateShort(sec))}`;
+    const merged = c.shared;
+    const cell = (a, b) => merged ? `<td colspan="2">${a}</td>` : `<td>${a}</td><td>${b}</td>`;
+    const pay = hasAny ? `
+      <div><span>1部会場担当チーム</span><span>${yen(c.i1 && c.i1.resp)}</span></div>
+      <div><span>1部各チーム</span><span>${yen(c.i1 && c.i1.per)}</span></div>
+      <div><span>2部会場担当チーム</span><span>${yen(c.i2 && c.i2.resp)}</span></div>
+      <div><span>2部各チーム</span><span>${yen(c.i2 && c.i2.per)}</span></div>` : '';
+    const feeA = merged ? yen(c.total) : yen(c.i1 && c.i1.fee), feeB = merged ? '' : yen(c.i2 && c.i2.fee);
+    const nA = merged ? String(c.n1 + c.n2) : String(c.n1), nB = String(c.n2);
+    const perA = merged ? yen(c.i1 && c.i1.per) : yen(c.i1 && c.i1.per), perB = yen(c.i2 && c.i2.per);
+    return `<table class="ft-tbl"><colgroup><col style="width:19mm"><col style="width:27mm"><col><col><col style="width:62mm"><col style="width:62mm"></colgroup>
+      <tr><td class="sec" rowspan="6">${left}</td><td></td><td class="hd">1部</td><td class="hd">2部</td><th colspan="1">支払金額</th><th>備考</th></tr>
+      <tr><td class="lbl">会場</td>${cell(escapeHtml(v1), escapeHtml(v2)).replace(/<td>(.*?)<\/td><td>(.*?)<\/td>/, (s, a, b) => `<td>${a}</td><td>${b}</td>`)}<td class="pay" rowspan="5">${pay}</td><td rowspan="5" style="vertical-align:top;text-align:left;font-size:8.5pt">${escapeHtml(f.note || '')}</td></tr>
+      <tr><td class="lbl">会場担当</td><td>${escapeHtml(rs1)}</td><td>${escapeHtml(rs2)}</td></tr>
+      <tr><td class="lbl">使用料金</td>${cell(feeA, feeB)}</tr>
+      <tr><td class="lbl">使用チーム数</td>${cell(nA, nB)}</tr>
+      <tr><td class="lbl">１チーム当たり</td>${cell(perA, perB)}</tr>
+    </table>`;
+  }).join('');
+  return `<div class="ft-wrap"><div class="ft-title">${escapeHtml(yr)}U-12IBARAKI（${escapeHtml(term)}）　会場使用料一覧</div>${tables}
+    <div class="ft-note">※端数発生の場合、10円未満は切り上げとしてその余剰金分は会場責任チームの減額とします。</div>
+    <div class="ft-note">※案内・準備・本部・結果報告の取り纏めをお願い致します。</div></div>`;
+}
+function printFeeTable() {
+  doPrintRoot('print-fee', feeTableHTML(), '@page{size:A4 landscape;margin:8mm}', '会場使用料一覧_' + String(state.fiscalYear || '').trim() + '年度_' + (state.term || ''));
+}
+function openFeesView() { switchMainView('fees'); }
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+window.onload = function () {
+  init();
+
+  // アプリが新しい版に更新されたとき、入力中の内容を引き継ぐ
+  try {
+    const h = window.claude && window.claude.hot;
+    if (h) {
+      h.snapshot(() => JSON.parse(JSON.stringify(state)));
+      h.ready(d => {
+        if (!d || typeof d !== 'object' || !d.meta) return;
+        SCHEDULE_TEMPLATE.forEach(sec => { state.meta[sec.id] = createDefaultMetaForSection(sec); });
+        state.playoff = createDefaultPlayoff();
+        state.reserve = createDefaultReserve();
+        if (applyStored(d)) { allowSave = true; renderInputs(); updateSeasonInfo(); }
+      });
+    }
+  } catch (e) { /* 何もしない */ }
+
+  // デスクトップアプリ：アイコンとインストールボタン
+  getCap('desktop', 60000).then(dt => {
+    if (dt && dt.app && dt.app.dock) dt.app.dock.setIcon(drawAppIcon()).catch(() => {});
+    refreshInstallButton();
+  });
+  getCap('downloads', 60000);
+};
+</script>
+<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&window.self===window.top){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
+</body>
+</html>
