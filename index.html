@@ -983,6 +983,17 @@
     gap: 8px;
     margin-bottom: 12px;
   }
+  button.btn-danger { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: #fff; border: none; box-shadow: 0 2px 6px rgba(220, 38, 38, 0.28); backdrop-filter: none; }
+  button.btn-danger:hover { background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%); }
+  .clear-note { font-size: 0.8rem; color: #475569; line-height: 1.6; margin-bottom: 12px; }
+  .clear-list label { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; font-size: 0.84rem; color: var(--text); cursor: pointer; background: #fff; }
+  .clear-list label:hover { background: var(--surface-subtle); }
+  .clear-list input[type="checkbox"] { width: 18px; height: 18px; margin-top: 1px; flex-shrink: 0; accent-color: #dc2626; }
+  .clear-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .undo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; margin-bottom: 16px; border-radius: 10px; background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; font-size: 0.8rem; font-weight: 700; }
+  .undo-bar span { flex: 1; min-width: 160px; }
+  .undo-bar button { background: #fff; color: #9a3412; border: 1px solid #fdba74; min-height: 30px; padding: 3px 12px; backdrop-filter: none; }
+  .undo-bar button:hover { background: #ffedd5; }
   button.btn-cancel { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; box-shadow: none; backdrop-filter: none; }
   button.btn-cancel:hover { background: #e2e8f0; }
   .code-preview {
@@ -1103,6 +1114,7 @@
     <div class="toolbar no-print">
       <button type="button" id="restoreBtn" style="display:none" onclick="restoreSaved()">🕘 前回の入力を復元</button>
       <button type="button" onclick="loadSampleData()">📋 サンプル読込</button>
+      <button type="button" onclick="openClearModal()">🗑️ 入力を消す</button>
       <label class="file-label">
         📂 CSV読込
         <input type="file" id="csvFileInput" accept=".csv" onchange="importCSV(event)">
@@ -1124,6 +1136,11 @@
   </div>
 
   <div id="messageBox" class="message-box"></div>
+  <div id="undoBar" class="undo-bar no-print" style="display:none;">
+    <span>入力した内容を消しました。</span>
+    <button type="button" onclick="undoClear()">↩️ 消す前に戻す</button>
+    <button type="button" onclick="hideUndoBar()" title="閉じる">✕</button>
+  </div>
 
   <!-- 1. チーム・会場・日程設定画面 -->
   <div id="setupViewPanel" class="view-panel no-print">
@@ -1260,6 +1277,30 @@
     <div style="display:flex; justify-content:flex-end; gap:8px;">
       <button type="button" class="btn-cancel" id="confirmCancelBtn">キャンセル</button>
       <button type="button" class="btn-primary" id="confirmOkBtn">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- 入力した内容を消す画面 -->
+<div id="clearModal" class="modal-overlay no-print" onclick="if(event.target===this) closeClearModal()">
+  <div class="modal-box" style="max-width:540px;">
+    <div class="modal-header">
+      <h3>🗑️ 入力した内容を消す</h3>
+      <button type="button" onclick="closeClearModal()" style="padding:3px 10px; min-height:28px;">✕ 閉じる</button>
+    </div>
+    <p class="clear-note">消したい項目にチェックを入れて「チェックした内容を消す」を押してください。消したあとでも、すぐなら「消す前に戻す」で元に戻せます。年度と期はそのまま残ります。</p>
+    <div class="clear-list">
+      <label><input type="checkbox" id="clrTeams" checked><span>参加チーム名（i1・i2の両方）</span></label>
+      <label><input type="checkbox" id="clrMeta" checked><span>各節の開催日・試合時間・会場・会場責任チーム</span></label>
+      <label><input type="checkbox" id="clrExtra" checked><span>予備日・出場決定戦</span></label>
+      <label><input type="checkbox" id="clrFees" checked><span>会場使用料（金額・手入力の金額・備考）</span></label>
+      <label><input type="checkbox" id="clrBasic" checked><span>大会名・HP掲載用の見出し</span></label>
+      <label><input type="checkbox" id="clrVenues"><span>会場リストを最初の状態に戻す（追加した会場を消す）</span></label>
+      <label><input type="checkbox" id="clrRc"><span>領収書の発行者・但し書きを最初の状態に戻す</span></label>
+    </div>
+    <div class="clear-actions">
+      <button type="button" class="btn-cancel" onclick="closeClearModal()">キャンセル</button>
+      <button type="button" class="btn-danger" onclick="doClearInputs()">🗑️ チェックした内容を消す</button>
     </div>
   </div>
 </div>
@@ -1595,6 +1636,72 @@ function askConfirm(message) {
     modal.classList.add('open');
     document.getElementById('confirmOkBtn').focus();
   });
+}
+
+// ==========================================
+// 入力した内容を消す・元に戻す
+// ==========================================
+let __undoState = null;
+
+function openClearModal() {
+  document.getElementById('clearModal').classList.add('open');
+}
+
+function closeClearModal() {
+  document.getElementById('clearModal').classList.remove('open');
+}
+
+function rerenderAll() {
+  renderInputs();
+  updateSeasonInfo();
+  const fp = document.getElementById('feesViewPanel');
+  if (fp && !fp.classList.contains('hidden')) { renderFeeInputs(); renderRcPanel(); }
+}
+
+function doClearInputs() {
+  const on = id => { const el = document.getElementById(id); return !!(el && el.checked); };
+  const ids = ['clrTeams', 'clrMeta', 'clrExtra', 'clrFees', 'clrBasic', 'clrVenues', 'clrRc'];
+  if (!ids.some(on)) { showMessage('消す項目にチェックを入れてください。', true); return; }
+  __undoState = JSON.parse(JSON.stringify(state));
+
+  if (on('clrTeams')) {
+    // 会場責任チームにチーム名が選ばれていたら「未定」に戻す
+    const oldNames = { i1: [], i2: [] };
+    for (let i = 1; i <= 8; i++) { oldNames.i1.push(getTeamName('i1', i)); oldNames.i2.push(getTeamName('i2', i)); }
+    state.i1Teams = Array(8).fill('');
+    state.i2Teams = Array(8).fill('');
+    SCHEDULE_TEMPLATE.forEach(sec => {
+      const m = state.meta[sec.id];
+      ['respA', 'respB'].forEach(k => { if (oldNames.i1.includes(m[k])) m[k] = '未定'; });
+      ['respC', 'respD'].forEach(k => { if (oldNames.i2.includes(m[k])) m[k] = '未定'; });
+    });
+  }
+  if (on('clrMeta')) SCHEDULE_TEMPLATE.forEach(sec => { state.meta[sec.id] = createDefaultMetaForSection(sec); });
+  if (on('clrExtra')) { state.reserve = createDefaultReserve(); state.playoff = createDefaultPlayoff(state.term); }
+  if (on('clrFees')) state.fees = {};
+  if (on('clrBasic')) { state.tournamentName = ''; state.exportTitleCustom = null; }
+  if (on('clrVenues')) state.venues = [...DEFAULT_VENUES];
+  if (on('clrRc')) state.rc = {};
+
+  allowSave = true;
+  closeClearModal();
+  rerenderAll();
+  document.getElementById('undoBar').style.display = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function undoClear() {
+  if (!__undoState) return;
+  state = __undoState;
+  __undoState = null;
+  allowSave = true;
+  rerenderAll();
+  hideUndoBar();
+  showMessage('消す前の内容に戻しました。');
+}
+
+function hideUndoBar() {
+  document.getElementById('undoBar').style.display = 'none';
 }
 
 function confirmExportWarnings() {
@@ -2435,6 +2542,7 @@ async function downloadProgramHTML() {
   ['dynPrintPage'].forEach(id => { const n = clone.querySelector('#' + id); if (n) n.remove(); });
   const pr = clone.querySelector('#printRoot'); if (pr) pr.innerHTML = '';
   const ib = clone.querySelector('#installAppBtn'); if (ib) ib.style.display = 'none';
+  const ub = clone.querySelector('#undoBar'); if (ub) ub.style.display = 'none';
   clone.querySelectorAll('.modal-overlay.open').forEach(n => n.classList.remove('open'));
   const bd = clone.querySelector('body'); if (bd) bd.className = '';
   const msg = clone.querySelector('#messageBox');
