@@ -1009,6 +1009,50 @@
     resize: vertical;
   }
 
+
+  /* ===== 時間帯で変わる画面の色（白ベース・6時間ごと） ===== */
+  :root {
+    --accent: #0ea5e9; --accent-ink: #0369a1; --accent-soft: #e0f2fe; --page-bg: #f4f9fd; --accent-glow: rgba(14, 165, 233, 0.10);
+  }
+  :root[data-period="night"]   { --accent: #6366f1; --accent-ink: #3730a3; --accent-soft: #eef2ff; --page-bg: #f5f6fc; --accent-glow: rgba(99, 102, 241, 0.11); }
+  :root[data-period="morning"] { --accent: #0ea5e9; --accent-ink: #0369a1; --accent-soft: #e0f2fe; --page-bg: #f4f9fd; --accent-glow: rgba(14, 165, 233, 0.10); }
+  :root[data-period="day"]     { --accent: #f59e0b; --accent-ink: #b45309; --accent-soft: #fef3c7; --page-bg: #fdfaf2; --accent-glow: rgba(245, 158, 11, 0.12); }
+  :root[data-period="evening"] { --accent: #f43f5e; --accent-ink: #be123c; --accent-soft: #ffe4e6; --page-bg: #fdf6f7; --accent-glow: rgba(244, 63, 94, 0.10); }
+  body {
+    background-color: var(--page-bg);
+    background-image: radial-gradient(at 0% 0%, var(--accent-glow) 0px, transparent 55%),
+                      radial-gradient(at 100% 0%, var(--accent-glow) 0px, transparent 45%);
+    transition: background-color 0.6s ease;
+  }
+  header {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid var(--border);
+    border-top: 5px solid var(--accent);
+    box-shadow: var(--shadow-md);
+  }
+  .hd-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  header h1 { color: #0f172a; }
+  .period-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--accent);
+  }
+  .period-chip:empty { display: none; }
+  header .toolbar button:not(.btn-success):not(.btn-web):not(.btn-primary), header .toolbar .file-label {
+    background: #ffffff; color: #334155; border: 1px solid #cbd5e1; backdrop-filter: none;
+  }
+  header .toolbar button:not(.btn-success):not(.btn-web):not(.btn-primary):hover, header .toolbar .file-label:hover {
+    background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink);
+  }
+  .main-view-nav { background: #ffffff; border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
+  .main-view-btn.active { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 -3px 0 var(--accent); }
+  .main-view-btn:hover { background: var(--accent-soft); }
+  .card h2 > span::before { background: var(--accent); }
+  .step-no { background: var(--accent-ink); }
+  .card .tab-btn.active { color: var(--accent-ink); box-shadow: inset 0 -3px 0 var(--accent), 0 1px 3px rgba(15, 23, 42, 0.12); }
+  input[type="text"]:focus, input[type="date"]:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+
   /* スマホレスポンシブ調整 */
   @media (max-width: 768px) {
     body { padding: 10px; font-size: 12.5px; }
@@ -1110,7 +1154,10 @@
 
 <div class="container">
   <header>
+    <div class="hd-title">
     <h1 id="mainHeaderTitle">⚽ 2026年度 iリーグ（1部・2部）前期 対戦表・審判割当</h1>
+    <span id="periodChip" class="period-chip no-print"></span>
+    </div>
     <div class="toolbar no-print">
       <button type="button" id="restoreBtn" style="display:none" onclick="restoreSaved()">🕘 前回の入力を復元</button>
       <button type="button" onclick="loadSampleData()">📋 サンプル読込</button>
@@ -1342,6 +1389,26 @@
 
 <div id="printRoot"></div>
 <script id="appMain">
+// ==========================================
+// 時間帯で画面の色を変える（6時間ごと）
+// ==========================================
+const TIME_PERIODS = [
+  { id: 'night',   label: '🌙 深夜のテーマ（0:00〜6:00）' },
+  { id: 'morning', label: '🌅 朝のテーマ（6:00〜12:00）' },
+  { id: 'day',     label: '☀️ 昼のテーマ（12:00〜18:00）' },
+  { id: 'evening', label: '🌇 夕方・夜のテーマ（18:00〜24:00）' }
+];
+function applyTimeTheme() {
+  const p = TIME_PERIODS[Math.floor(new Date().getHours() / 6)];
+  const root = document.documentElement;
+  if (root.dataset.period !== p.id) root.dataset.period = p.id;
+  const chip = document.getElementById('periodChip');
+  if (chip && chip.textContent !== p.label) chip.textContent = p.label;
+}
+applyTimeTheme();
+setInterval(applyTimeTheme, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) applyTimeTheme(); });
+
 // 初期会場マスタ（提供CSVより）
 const DEFAULT_VENUES = [
   "IFAフットボールセンター",
