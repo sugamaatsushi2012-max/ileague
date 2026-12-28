@@ -1,0 +1,11 @@
+# ツールから保存したファイル（料金・備考などを含むため公開しない）
+*.csv
+*.xlsx
+*.pdf
+*.html
+!/index.html
+
+# OSが作るファイル
+.DS_Store
+Thumbs.db
+desktop.ini

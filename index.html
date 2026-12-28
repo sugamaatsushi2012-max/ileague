@@ -11,7 +11,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=3">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <title>iリーグ対戦表・審判割当 自動作成ツール</title>
-<meta name="claude:search" content="U-12サッカーリーグ（i1・i2リーグ）の対戦表と審判割当を作るツール。年度・期・参加チーム・会場・試合時間・予備日を入力すると、節ごとの対戦カードと審判担当が1部は青、2部は緑の表で表示され、出場決定戦の欄も付く。印刷やCSV・goalnote用Excelの保存、ホームページ掲載用HTMLの書き出し、会場使用料の計算と領収書の印刷ができるリーグ運営向けの日程表作成アプリ。">
+<meta name="description" content="U-12サッカーリーグ（i1・i2）の対戦表・審判割当を作成するツール。印刷、CSV・Excel保存、ホームページ掲載用HTMLの書き出し、会場使用料の計算と領収書の印刷に対応。">
+<!-- 外部への通信や外部ファイルの読み込みをブラウザ側で禁止する -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <style>
   @page { size: A4 landscape; margin: 8mm; }
   .warn-box { display: none; margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 0.78rem; font-weight: 700; line-height: 1.6; }
@@ -1184,8 +1186,8 @@
 
   <div id="messageBox" class="message-box"></div>
   <div id="undoBar" class="undo-bar no-print" style="display:none;">
-    <span>入力した内容を消しました。</span>
-    <button type="button" onclick="undoClear()">↩️ 消す前に戻す</button>
+    <span id="undoText">入力した内容を消しました。</span>
+    <button type="button" onclick="undoClear()">↩️ 元に戻す</button>
     <button type="button" onclick="hideUndoBar()" title="閉じる">✕</button>
   </div>
 
@@ -1335,7 +1337,7 @@
       <h3>🗑️ 入力した内容を消す</h3>
       <button type="button" onclick="closeClearModal()" style="padding:3px 10px; min-height:28px;">✕ 閉じる</button>
     </div>
-    <p class="clear-note">消したい項目にチェックを入れて「チェックした内容を消す」を押してください。消したあとでも、すぐなら「消す前に戻す」で元に戻せます。年度と期はそのまま残ります。</p>
+    <p class="clear-note">消したい項目にチェックを入れて「チェックした内容を消す」を押してください。消したあとでも、すぐなら「元に戻す」で元に戻せます。年度と期はそのまま残ります。</p>
     <div class="clear-list">
       <label><input type="checkbox" id="clrTeams" checked><span>参加チーム名（i1・i2の両方）</span></label>
       <label><input type="checkbox" id="clrMeta" checked><span>各節の開催日・試合時間・会場・会場責任チーム</span></label>
@@ -1444,9 +1446,9 @@ const SCHEDULE_TEMPLATE = [
     label: "第1,2節",
     defaultDate: "2026-03-29",
     defaultVenueI1: "卜伝の郷運動公園",
-    defaultRespI1: "カシマアカデミー",
+    defaultRespI1: "1部サンプルH",
     defaultVenueI2: "卜伝の郷運動公園",
-    defaultRespI2: "横瀬SSS",
+    defaultRespI2: "2部サンプルE",
     matches: [
       { no: "①", time: "10:00", court1: { h: 1, a: 2, r1: 3, r2: 4 }, court2: { h: 5, a: 6, r1: 7, r2: 8 } },
       { no: "②", time: "11:00", court1: { h: 3, a: 4, r1: 1, r2: 2 }, court2: { h: 7, a: 8, r1: 5, r2: 6 } },
@@ -1459,9 +1461,9 @@ const SCHEDULE_TEMPLATE = [
     label: "第3,4節",
     defaultDate: "2026-04-12",
     defaultVenueI1: "IFAフットボールセンター",
-    defaultRespI1: "FCラソス水戸",
+    defaultRespI1: "1部サンプルC",
     defaultVenueI2: "高松緑地公園",
-    defaultRespI2: "鹿島アントラーズJr",
+    defaultRespI2: "2部サンプルB",
     matches: [
       { no: "①", time: "10:00", court1: { h: 1, a: 4, r1: 5, r2: 8 }, court2: { h: 2, a: 3, r1: 6, r2: 7 } },
       { no: "②", time: "11:00", court1: { h: 5, a: 8, r1: 1, r2: 4 }, court2: { h: 6, a: 7, r1: 2, r2: 3 } },
@@ -1474,9 +1476,9 @@ const SCHEDULE_TEMPLATE = [
     label: "第5,6節",
     defaultDate: "2026-04-29",
     defaultVenueI1: "県北地区　調整",
-    defaultRespI1: "FOURWINDS FC MOSA",
+    defaultRespI1: "1部サンプルD",
     defaultVenueI2: "セキショウチャレンジスタジアム",
-    defaultRespI2: "FC COLORZ",
+    defaultRespI2: "2部サンプルF",
     matches: [
       { no: "①", time: "10:00", court1: { h: 4, a: 6, r1: 1, r2: 7 }, court2: { h: 3, a: 8, r1: 2, r2: 5 } },
       { no: "②", time: "11:00", court1: { h: 1, a: 7, r1: 4, r2: 6 }, court2: { h: 2, a: 5, r1: 3, r2: 8 } },
@@ -1489,9 +1491,9 @@ const SCHEDULE_TEMPLATE = [
     label: "第7節",
     defaultDate: "2026-05-09",
     defaultVenueI1: "IFAフットボールセンター",
-    defaultRespI1: "古河SS",
+    defaultRespI1: "1部サンプルG",
     defaultVenueI2: "ヒロサワ運動公園",
-    defaultRespI2: "古河JSC",
+    defaultRespI2: "2部サンプルA",
     matches: [
       { no: "①", time: "10:00", court1: { h: 3, a: 6, r1: 1, r2: 5 }, court2: { h: 2, a: 7, r1: 4, r2: 8 } },
       { no: "②", time: "11:00", court1: { h: 1, a: 5, r1: 3, r2: 6 }, court2: { h: 4, a: 8, r1: 2, r2: 7 } }
@@ -1512,6 +1514,16 @@ const PLAYOFF_TEMPLATE = {
     { no: '③', time: '12:00', left: { h: 'i2リーグ4位', a: '県内5地区1位' }, right: null }
   ]
 };
+
+// 期として使える値だけを受け付ける（CSVなどから想定外の文字列が入るのを防ぐ）
+const TERMS = ['前期', '後期', '通年'];
+function validTerm(v) {
+  const t = String(v ?? '').trim();
+  return TERMS.includes(t) ? t : '';
+}
+
+// 全角の英数字・記号を半角にそろえる
+function toHalf(v) { return String(v ?? '').normalize('NFKC').trim(); }
 
 function playoffTitleForTerm(term) {
   return (term || '').trim() === '後期' ? PLAYOFF_TEMPLATE.titles[1] : PLAYOFF_TEMPLATE.titles[0];
@@ -1562,6 +1574,8 @@ let currentTab = 'all';
 const STORE_KEY = 'ileague_state_v1@' + (() => { try { return decodeURIComponent(location.pathname || ''); } catch (e) { return String(location.pathname || ''); } })();
 
 let allowSave = false;
+// 開いた時点で保存されていた前回の入力。入力を始めると自動保存で上書きされるため、先に控えておく
+let __prevSaved = null;
 ['input', 'change'].forEach(ev => document.addEventListener(ev, () => { allowSave = true; }, true));
 
 function saveState() {
@@ -1572,7 +1586,7 @@ function saveState() {
 function applyStored(o) {
   if (!o || typeof o !== 'object') return false;
   if (typeof o.fiscalYear === 'string') state.fiscalYear = o.fiscalYear;
-  if (typeof o.term === 'string') state.term = o.term;
+  if (validTerm(o.term)) state.term = validTerm(o.term);
   if (typeof o.tournamentName === 'string') state.tournamentName = o.tournamentName;
   if (Array.isArray(o.venues) && o.venues.length) state.venues = o.venues.map(String);
   ['i1Teams', 'i2Teams'].forEach(k => {
@@ -1602,13 +1616,26 @@ function applyStored(o) {
   if (o.playoff && typeof o.playoff === 'object') {
     const pf = createDefaultPlayoff();
     if (typeof o.playoff.show === 'boolean') pf.show = o.playoff.show;
-    pf.title = playoffTitleForTerm(o.term);
+    pf.title = playoffTitleForTerm(state.term);
     ['title', 'date', 'reserveDate', 'venueL', 'venueR'].forEach(k => { if (typeof o.playoff[k] === 'string' && (k !== 'title' || o.playoff[k])) pf[k] = o.playoff[k]; });
     if (Array.isArray(o.playoff.times)) pf.times = pf.times.map((v, i) => (typeof o.playoff.times[i] === 'string' && o.playoff.times[i] ? o.playoff.times[i] : v));
     state.playoff = pf;
   }
-  if (o.fees && typeof o.fees === 'object') state.fees = o.fees;
-  if (o.rc && typeof o.rc === 'object') state.rc = o.rc;
+  if (o.fees && typeof o.fees === 'object') {
+    const str = v => (typeof v === 'string' || typeof v === 'number') ? String(v) : '';
+    state.fees = {};
+    SCHEDULE_TEMPLATE.forEach(sec => {
+      const f = o.fees[sec.id];
+      if (!f || typeof f !== 'object') return;
+      const ov = Array.isArray(f.o) ? f.o : [];
+      state.fees[sec.id] = { mode: ['shared', 'sep'].includes(f.mode) ? f.mode : '', f1: str(f.f1), f2: str(f.f2), fs: str(f.fs), o: [0, 1, 2, 3].map(i => str(ov[i])), note: str(f.note) };
+    });
+  }
+  if (o.rc && typeof o.rc === 'object') {
+    state.rc = {};
+    ['org1', 'org2', 'memo'].forEach(k => { if (typeof o.rc[k] === 'string') state.rc[k] = o.rc[k]; });
+    if (typeof o.rc.withVenue === 'boolean') state.rc.withVenue = o.rc.withVenue;
+  }
   if (Number.isInteger(o.dateYear)) state.dateYear = o.dateYear;
   if (typeof o.exportTitleCustom === 'string' && o.exportTitleCustom) state.exportTitleCustom = o.exportTitleCustom;
   return true;
@@ -1632,7 +1659,7 @@ function normalizeDateStr(raw) {
     // 年度は翌年の1〜2月（後期は3月も）まで続くため、その月は翌年として扱う
     if (fy && (mo <= 2 || (mo === 3 && (state.term || '').trim() === '後期'))) y = fy + 1;
   }
-  if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  if (mo < 1 || mo > 12 || d < 1 || d > new Date(y, mo, 0).getDate()) return ''; // 2/31など実在しない日付は無効
   return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
@@ -1644,20 +1671,25 @@ function fmtDate(iso, withYear = false) {
   return `${withYear ? m[1] + '/' : ''}${+m[2]}/${+m[3]}（${wd}）`;
 }
 
+// 日付の年だけを動かす（2/29は、うるう年でなければ2/28にする）
+function shiftYear(iso, delta) {
+  const mm = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!mm) return iso;
+  const y = +mm[1] + delta, last = new Date(y, +mm[2], 0).getDate();
+  return `${String(y).padStart(4, '0')}-${mm[2]}-${String(Math.min(+mm[3], last)).padStart(2, '0')}`;
+}
+
 function shiftMetaYear(delta) {
   ['i1', 'i2'].forEach(d => {
-    const mm = String(state.reserve[d].date || '').match(/^(\d{4})(-\d{2}-\d{2})$/);
-    if (mm) state.reserve[d].date = String(+mm[1] + delta).padStart(4, '0') + mm[2];
+    state.reserve[d].date = shiftYear(state.reserve[d].date, delta);
   });
   ['date', 'reserveDate'].forEach(k => {
-    const mm = String(state.playoff[k] || '').match(/^(\d{4})(-\d{2}-\d{2})$/);
-    if (mm) state.playoff[k] = String(+mm[1] + delta).padStart(4, '0') + mm[2];
+    state.playoff[k] = shiftYear(state.playoff[k], delta);
   });
   SCHEDULE_TEMPLATE.forEach(sec => {
     const m = state.meta[sec.id];
     ['dateI1', 'dateI2'].forEach(k => {
-      const mm = String(m[k] || '').match(/^(\d{4})(-\d{2}-\d{2})$/);
-      if (mm) m[k] = String(+mm[1] + delta).padStart(4, '0') + mm[2];
+      m[k] = shiftYear(m[k], delta);
     });
   });
 }
@@ -1710,6 +1742,13 @@ function askConfirm(message) {
 // ==========================================
 let __undoState = null;
 
+// 内容を丸ごと置き換えた・消したあとに「元に戻す」を出す
+function showUndoBar(text, before) {
+  __undoState = before;
+  document.getElementById('undoText').textContent = text;
+  document.getElementById('undoBar').style.display = '';
+}
+
 function openClearModal() {
   document.getElementById('clearModal').classList.add('open');
 }
@@ -1729,7 +1768,7 @@ function doClearInputs() {
   const on = id => { const el = document.getElementById(id); return !!(el && el.checked); };
   const ids = ['clrTeams', 'clrMeta', 'clrExtra', 'clrFees', 'clrBasic', 'clrVenues', 'clrRc'];
   if (!ids.some(on)) { showMessage('消す項目にチェックを入れてください。', true); return; }
-  __undoState = JSON.parse(JSON.stringify(state));
+  const before = JSON.parse(JSON.stringify(state));
 
   if (on('clrTeams')) {
     // 会場責任チームにチーム名が選ばれていたら「未定」に戻す
@@ -1753,7 +1792,7 @@ function doClearInputs() {
   allowSave = true;
   closeClearModal();
   rerenderAll();
-  document.getElementById('undoBar').style.display = '';
+  showUndoBar('入力した内容を消しました。', before);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -1764,7 +1803,7 @@ function undoClear() {
   allowSave = true;
   rerenderAll();
   hideUndoBar();
-  showMessage('消す前の内容に戻しました。');
+  showMessage('元の内容に戻しました。');
 }
 
 function hideUndoBar() {
@@ -1813,7 +1852,8 @@ function showMessage(text, isError = false) {
   box.textContent = text;
   box.className = isError ? 'message-box error' : 'message-box';
   box.style.display = 'block';
-  setTimeout(() => { box.style.display = 'none'; }, 5000);
+  clearTimeout(showMessage.timer);
+  showMessage.timer = setTimeout(() => { box.style.display = 'none'; }, 5000);
 }
 
 function getSeasonPrefix() {
@@ -1846,7 +1886,7 @@ function syncTermSelect(val) {
 }
 
 function updateSeasonInfo() {
-  state.fiscalYear = document.getElementById('fiscalYearInput').value.trim();
+  state.fiscalYear = toHalf(document.getElementById('fiscalYearInput').value);
   const prevTerm = state.term;
   state.term = document.getElementById('termSelect').value;
   // 期を切り替えたら、出場決定戦の名称も合わせて切り替える（あとから選び直せます）
@@ -1968,22 +2008,26 @@ function init() {
   updateSeasonInfo();
   try {
     const btn = document.getElementById('restoreBtn');
-    if (btn && localStorage.getItem(STORE_KEY)) btn.style.display = '';
+    __prevSaved = localStorage.getItem(STORE_KEY);
+    if (btn && __prevSaved) btn.style.display = '';
   } catch (e) { /* 何もしない */ }
 }
 
 // 開いたときは常にまっさらな状態。前回の入力は、このボタンを押したときだけ復元する
 async function restoreSaved() {
   try {
-    const raw = localStorage.getItem(STORE_KEY);
+    const raw = __prevSaved;
     if (!raw || !(await askConfirm('前回の入力内容を復元します。現在の内容は置き換わります。よろしいですか？'))) return;
+    const saved = JSON.parse(raw);
+    const before = JSON.parse(JSON.stringify(state));
     SCHEDULE_TEMPLATE.forEach(sec => { state.meta[sec.id] = createDefaultMetaForSection(sec); });
     state.playoff = createDefaultPlayoff();
     state.reserve = createDefaultReserve();
-    if (applyStored(JSON.parse(raw))) {
+    if (applyStored(saved)) {
       allowSave = true;
       renderInputs();
       updateSeasonInfo();
+      showUndoBar('前回の入力内容に置き換えました。', before);
       showMessage('前回の入力内容を復元しました。');
     }
   } catch (e) {
@@ -2217,11 +2261,13 @@ function updateTeam(div, idx, val) {
   if (div === 'i1') state.i1Teams[idx] = val;
   else state.i2Teams[idx] = val;
   const newName = getTeamName(div, idx + 1);
+  // 入力途中でほかのチームと同じ名前になったとき、そのチームの会場責任を奪わない
+  const shared = [1, 2, 3, 4, 5, 6, 7, 8].some(n => n !== idx + 1 && getTeamName(div, n) === oldName);
 
   const respKeys = div === 'i1' ? ['respA', 'respB'] : ['respC', 'respD'];
   SCHEDULE_TEMPLATE.forEach(sec => {
     respKeys.forEach(respKey => {
-      if (state.meta[sec.id][respKey] === oldName) {
+      if (!shared && state.meta[sec.id][respKey] === oldName) {
         state.meta[sec.id][respKey] = newName;
       }
       const sel = document.getElementById(`select_${sec.id}_${respKey}`);
@@ -2435,7 +2481,7 @@ function fitName(name) {
 
 function renderDivisionView(div, title, courtLeftName, courtRightName, headerClass) {
   const tLabel = (state.term || "").trim();
-  const roundPrefix = tLabel ? `${tLabel}<br>` : "";
+  const roundPrefix = tLabel ? `${escapeHtml(tLabel)}<br>` : "";
   const mobilePrefix = tLabel ? `${tLabel} ` : "";
 
   let html = `<div class="div-title ${div}">${escapeHtml(title)}</div>`;
@@ -2605,7 +2651,7 @@ async function downloadProgramHTML() {
   const clone = document.documentElement.cloneNode(true);
   // このプログラム自身のスクリプトだけ残す（以前に埋め込んだデータや、アプリが後から足した部品は保存しない）
   clone.querySelectorAll('script').forEach(sc => { if (sc.id !== 'appMain') sc.remove(); });
-  clone.querySelectorAll('meta[http-equiv]').forEach(n => n.remove());
+  clone.querySelectorAll('meta[http-equiv], link[rel="manifest"], link[rel="icon"], link[rel="apple-touch-icon"]').forEach(n => n.remove());
   ['dynPrintPage'].forEach(id => { const n = clone.querySelector('#' + id); if (n) n.remove(); });
   const pr = clone.querySelector('#printRoot'); if (pr) pr.innerHTML = '';
   const ib = clone.querySelector('#installAppBtn'); if (ib) ib.style.display = 'none';
@@ -2616,9 +2662,16 @@ async function downloadProgramHTML() {
   if (msg) { msg.textContent = ''; msg.className = 'message-box'; msg.removeAttribute('style'); }
   const modal = clone.querySelector('#htmlExportModal');
   if (modal) modal.classList.remove('open');
-  const source = '<!DOCTYPE html>\n' + clone.outerHTML;
-  const payload = '<script>window.__ILEAGUE_EMBEDDED_STATE__=' + embeddedState + ';<\/script>\n';
-  const fullProgram = source.replace('<head>', '<head>\n' + payload);
+  // 画面に残っている古い表示（消したはずの料金・領収書など）は保存しない。開いたときに作り直される
+  ['feeInputs', 'rcControls', 'rcCount', 'rcPreview', 'scheduleOutput', 'i1TeamsContainer', 'i2TeamsContainer', 'metaContainerI1', 'metaContainerI2', 'venueTagsContainer', 'teamWarnSetup', 'teamWarnSchedule', 'confirmModalText'].forEach(id => {
+    const n = clone.querySelector('#' + id); if (n) n.innerHTML = '';
+  });
+  // 入力データは文字列の置き換えではなく、要素として本体の直前に差し込む（「$」を含む名前でも壊れない）
+  const payload = document.createElement('script');
+  payload.textContent = 'window.__ILEAGUE_EMBEDDED_STATE__=' + embeddedState + ';';
+  const mainScript = clone.querySelector('#appMain');
+  mainScript.parentNode.insertBefore(payload, mainScript);
+  const fullProgram = '<!DOCTYPE html>\n' + clone.outerHTML;
   const safeName = tournamentName.replace(/[\\/:*?"<>|]/g, '_').replace(/[. ]+$/g, '').slice(0, 100) || '大会';
   if (await saveFile(safeName + '.html', '\uFEFF' + fullProgram, 'text/html;charset=utf-8')) {
     showMessage('大会名「' + tournamentName + '」の入力データ込みプログラムHTMLを保存しました。');
@@ -2909,6 +2962,7 @@ function localDateStr() {
 
 // ファイル保存。アプリでは保存の確認画面が出る。保存できたら true
 async function saveFile(filename, data, mime) {
+  filename = String(filename).replace(/[\\/:*?"<>|\u0000-\u001F]/g, '_');
   if (inClaudeApp()) {
     const dl = await getCap('downloads');
     if (!dl) { showMessage('この画面ではファイルを保存できません。Claudeのデスクトップアプリかブラウザで、このアプリのページを開いてお試しください。', true); return false; }
@@ -2963,6 +3017,7 @@ async function printElsewhere(kind, bodyHtml, pageCss, title) {
 <style>${pageCss || ''}</style>
 <style>
   #printRoot { display: block !important; }
+  .no-print { display: none !important; }
   .print-bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; margin: -16px -16px 16px; background: #0f172a; color: #fff; font-size: 13px; }
   .print-bar button { background: #2563eb; color: #fff; border: none; }
   @media print { .print-bar { display: none !important; } }
@@ -3103,16 +3158,17 @@ async function copyPublishedHTML() {
 }
 
 function loadSampleData() {
+  const before = JSON.parse(JSON.stringify(state));
   state.fiscalYear = "2026";
   state.term = "前期";
   state.venues = [...DEFAULT_VENUES];
   state.i1Teams = [
-    "FC REGISTA TSUKUBA", "REPLO FC", "FCラソス水戸", "FOURWINDS FC MOSA",
-    "鹿島アントラーズつくばJr", "MAENO D2C", "古河SS", "カシマアカデミー"
+    "1部サンプルA", "1部サンプルB", "1部サンプルC", "1部サンプルD",
+    "1部サンプルE", "1部サンプルF", "1部サンプルG", "1部サンプルH"
   ];
   state.i2Teams = [
-    "古河JSC", "鹿島アントラーズJr", "鹿島アントラーズノルテJr", "ラソスマキシモ",
-    "横瀬SSS", "FC COLORZ", "ポルターラ水戸", "YS FC"
+    "2部サンプルA", "2部サンプルB", "2部サンプルC", "2部サンプルD",
+    "2部サンプルE", "2部サンプルF", "2部サンプルG", "2部サンプルH"
   ];
   SCHEDULE_TEMPLATE.forEach(sec => {
     state.meta[sec.id] = createSampleMetaForSection(sec);
@@ -3130,12 +3186,13 @@ function loadSampleData() {
   state.exportTitleCustom = null;
   renderInputs();
   updateSeasonInfo();
+  showUndoBar('サンプルの内容に置き換えました。', before);
   showMessage("2026年度 前期のサンプルチームと日程を読み込みました。");
 }
 
 async function exportCSV() {
   const rows = [];
-  rows.push(["年度", state.fiscalYear || "", "期", state.term || ""]);
+  rows.push(["年度", state.fiscalYear || "", "期", state.term || "", "大会名", state.tournamentName || ""]);
   rows.push([]);
 
   rows.push(["番号", "会場マスタ", "", ""]);
@@ -3217,8 +3274,10 @@ async function exportCSV() {
   rows.push([]);
 
   const csvContent = "\uFEFF" + rows.map(r => r.map(cell => {
-    const s = String(cell ?? "");
-    return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g, '""')}"` : s;
+    let s = String(cell ?? "");
+    // 「=」などで始まる文字は、Excelで数式として実行されないよう先頭に「'」を付ける（読み込み時に外す）
+    if (/^'*[=+\-@＝＋－＠\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   }).join(",")).join("\r\n");
 
   const yTag = state.fiscalYear ? `${state.fiscalYear}年度_` : '';
@@ -3286,7 +3345,8 @@ function gnBuildZip(files) {
 }
 
 function gnXmlEsc(s) {
-  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // Excelが開けなくなる制御文字は取り除く
+  return String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function gnColName(i) { return String.fromCharCode(65 + i); }
@@ -3458,7 +3518,13 @@ function importCSV(event) {
   const file = event.target.files[0];
   if (!file) return;
 
+  if (file.size > 5 * 1024 * 1024) {
+    showMessage('ファイルが大きすぎます（5MBまで）。CSVファイルか確認してください。', true);
+    event.target.value = '';
+    return;
+  }
   const reader = new FileReader();
+  reader.onerror = () => { showMessage('ファイルを読み込めませんでした。', true); event.target.value = ''; };
   reader.onload = function(e) {
     const snapshot = JSON.parse(JSON.stringify(state));
     try {
@@ -3473,13 +3539,17 @@ function importCSV(event) {
       state.reserve = createDefaultReserve();
       const rows = parseCSV(text);
       let foundTeams = false;
+      // このツールで保存したCSVか（空欄の面を隣の面の会場で補わない）
+      const ownCsv = rows.some(r => r[0] === '会場使用料金');
 
       // 年度・期の自動検出
       for (let r = 0; r < rows.length; r++) {
         const row = rows[r];
         if (row[0] && row[0].trim() === "年度") {
-          if (row[1]) state.fiscalYear = row[1].trim();
-          if (row[2] && row[2].trim() === "期" && row[3]) state.term = row[3].trim();
+          if (row[1]) state.fiscalYear = toHalf(row[1]);
+          if (row[2] && row[2].trim() === "期" && validTerm(row[3])) state.term = validTerm(row[3]);
+          // 大会名の欄があるCSV（このツールで保存したもの）なら大会名も読み込む
+          if ((row[4] || '').trim() === "大会名") state.tournamentName = (row[5] || '').trim();
           break;
         }
         const rowJoined = row.join(",");
@@ -3515,7 +3585,7 @@ function importCSV(event) {
 
       for (let r = 0; r < rows.length; r++) {
         const row = rows[r];
-        if (row[0] && row[0].trim() === "1" && row[1] && row[2]) {
+        if (row[0] && row[0].trim() === "1") {
           const prevRow = rows[r - 1] ? rows[r - 1].join(",") : "";
           if (prevRow.includes("参加チーム") || prevRow.includes("1部")) {
             for (let k = 0; k < 8; k++) {
@@ -3528,7 +3598,7 @@ function importCSV(event) {
             break;
           }
         }
-        if ((!row[0] || row[0].trim() === "") && row[1] && row[1].trim() === "1" && row[2] && row[3]) {
+        if ((!row[0] || row[0].trim() === "") && row[1] && row[1].trim() === "1") {
           const prevRow = rows[r - 1] ? rows[r - 1].join(",") : "";
           if (prevRow.includes("1部") || prevRow.includes("参加チーム")) {
             for (let k = 0; k < 8; k++) {
@@ -3563,7 +3633,7 @@ function importCSV(event) {
                   const vB = target[vIdx + 11].trim();
                   state.meta[sec.id].venueB = vB;
                   if (vB && !state.venues.includes(vB)) state.venues.push(vB);
-                } else if (target[vIdx + 2]) {
+                } else if (target[vIdx + 2] && !ownCsv) {
                   state.meta[sec.id].venueB = target[vIdx + 2].trim();
                 }
 
@@ -3580,7 +3650,7 @@ function importCSV(event) {
                     const vD = target[secondVIdx + 11].trim();
                     state.meta[sec.id].venueD = vD;
                     if (vD && !state.venues.includes(vD)) state.venues.push(vD);
-                  } else if (target[secondVIdx + 2]) {
+                  } else if (target[secondVIdx + 2] && !ownCsv) {
                     state.meta[sec.id].venueD = target[secondVIdx + 2].trim();
                   }
                 }
@@ -3665,11 +3735,13 @@ function importCSV(event) {
       }
 
       if (foundTeams) {
+        // CSVの日付はそのまま使う（1月以降の日程を含む後期などで、年がずらされないようにする）
         const dy = parseInt(String(state.meta.r12.dateI1 || '').slice(0, 4), 10);
-        state.dateYear = dy || parseInt(state.fiscalYear, 10) || state.dateYear;
+        state.dateYear = parseInt(state.fiscalYear, 10) || dy || state.dateYear;
         state.exportTitleCustom = null;
         renderInputs();
         updateSeasonInfo();
+        showUndoBar('CSVの内容に置き換えました。', snapshot);
         showMessage(`CSVファイルから（${state.fiscalYear}年度 ${state.term}）の会場・参加チーム・日程を読み込みました。CSVに無い会場責任チームは「未定」になっています。`);
       } else {
         state = snapshot;
@@ -3742,13 +3814,14 @@ function parseCSV(text) {
     row.push(cell);
     rows.push(row);
   }
-  return rows;
+  // 保存時に付けた数式よけの「'」を外す
+  return rows.map(r => r.map(c => c.replace(/^'(?='*[=+\-@＝＋－＠\t\r])/, '')));
 }
 
 // ==========================================
 // 会場使用料金の入力・領収書／会場使用料一覧の印刷
 // ==========================================
-const RC_DEFAULT = { org1: '公益財団法人　茨城県サッカー協会', org2: '第４種委員会リーグ戦部会', memo: '会場使用料金として', withVenue: true };
+const RC_DEFAULT = { org1: '', org2: '', memo: '会場使用料金として', withVenue: true };
 let rcSel = { sec: 'all', div: 'all', team: 'all' };
 
 function getFee(id) {
@@ -3764,8 +3837,9 @@ function getRc() {
   return state.rc;
 }
 function feeNum(v) {
-  const n = parseInt(String(v == null ? '' : v).replace(/[^\d]/g, ''), 10);
-  return isNaN(n) ? null : n;
+  // 全角数字・カンマ・円記号に対応。小数やマイナス、「1万」などは読み違えを防ぐため受け付けない
+  const s = toHalf(v).replace(/[,、\s¥\\円]/g, '');
+  return /^\d{1,9}$/.test(s) ? parseInt(s, 10) : null;
 }
 function yen(n) { return (n == null || isNaN(n)) ? '' : Number(n).toLocaleString('ja-JP'); }
 function teamsOfDiv(div) { return (div === 'i1' ? state.i1Teams : state.i2Teams).map(s => String(s || '').trim()); }
@@ -3801,15 +3875,15 @@ function calcFee(sec) {
       const n = n1 + n2, per = ceil10(fs / n), sur = per * n - fs, k = r1.length + r2.length;
       const red = k ? Math.floor(sur / k / 10) * 10 : 0;
       out.total = fs; out.surplus = sur;
-      out.i1 = { fee: fs, n: n1, per, resp: per - (r1.length ? red : 0), resps: r1 };
-      out.i2 = { fee: fs, n: n2, per, resp: per - (r2.length ? red : 0), resps: r2 };
+      out.i1 = { fee: fs, n: n1, per, resp: Math.max(0, per - (r1.length ? red : 0)), resps: r1 };
+      out.i2 = { fee: fs, n: n2, per, resp: Math.max(0, per - (r2.length ? red : 0)), resps: r2 };
     }
   } else {
     [['i1', f.f1, n1, r1], ['i2', f.f2, n2, r2]].forEach(([d, raw, n, rs]) => {
       const fee = feeNum(raw);
       if (fee === null) return;
       const per = ceil10(fee / n), sur = per * n - fee, red = rs.length ? Math.floor(sur / rs.length / 10) * 10 : 0;
-      out[d] = { fee, n, per, resp: per - red, resps: rs, surplus: sur };
+      out[d] = { fee, n, per, resp: Math.max(0, per - red), resps: rs, surplus: sur };
     });
   }
   // 手入力で上書きされた支払金額
@@ -3883,6 +3957,22 @@ function setFeeO(id, i, val) {
   updateFeeReadouts(); renderRcPanel(true);
   if (typeof saveState === 'function') saveState();
 }
+// 領収書どおりに集金したときの合計と、使用料金との差（合わないときだけ注意を出す）
+function feeBalanceNotes(c) {
+  const sum = d => {
+    const x = c[d], names = teamsOfDiv(d).filter(Boolean);
+    return (x && names.length) ? names.reduce((s, n) => s + (x.resps.includes(n) ? x.resp : x.per), 0) : null;
+  };
+  const note = (lab, got, fee) => {
+    if (got === null || fee === null || got === fee) return '';
+    return `<span class="warn">⚠️ ${lab}集金の合計は ${yen(got)}円で、使用料金より ${yen(Math.abs(got - fee))}円${got > fee ? '多く' : '少なく'}なります</span>`;
+  };
+  const s1 = sum('i1'), s2 = sum('i2');
+  const out = c.shared
+    ? [note('', (s1 === null || s2 === null) ? null : s1 + s2, c.total)]
+    : [note('1部：', s1, c.i1 ? c.i1.fee : null), note('2部：', s2, c.i2 ? c.i2.fee : null)];
+  return out.filter(Boolean);
+}
 function updateFeeReadouts() {
   SCHEDULE_TEMPLATE.forEach(sec => {
     const el = document.getElementById('feeCalc_' + sec.id);
@@ -3903,7 +3993,12 @@ function updateFeeReadouts() {
         if (!c.i1) parts.push('<span class="warn">1部の使用料金が未入力です</span>');
         if (!c.i2) parts.push('<span class="warn">2部の使用料金が未入力です</span>');
       }
+      parts.push(...feeBalanceNotes(c));
       el.innerHTML = parts.join('<br>');
+    }
+    // 金額として読み取れない入力を知らせる
+    if ([...(c.shared ? [f.fs] : [f.f1, f.f2]), ...f.o].some(v => String(v || '').trim() && feeNum(v) === null)) {
+      el.innerHTML += '<br><span class="warn">⚠️ 金額として読み取れない入力があります（整数で入力してください。例：14960）</span>';
     }
     // 手入力欄の薄い表示（自動計算値）
     const auto = [c.i1 && c.i1.resp, c.i1 && c.i1.per, c.i2 && c.i2.resp, c.i2 && c.i2.per];
@@ -3965,6 +4060,11 @@ function renderRcPanel(keepControls) {
   const ctl = document.getElementById('rcControls');
   if (!ctl) return;
   const rc = getRc();
+  // 選んでいたチームがなくなったら「全チーム」に戻す
+  if (rcSel.team !== 'all') {
+    const [td, ti] = rcSel.team.split(':');
+    if (!teamsOfDiv(td)[+ti]) rcSel.team = 'all';
+  }
   if (!keepControls) {
     const secOpts = `<option value="all">すべての節</option>` + SCHEDULE_TEMPLATE.map(s => `<option value="${s.id}" ${rcSel.sec === s.id ? 'selected' : ''}>${escapeHtml(s.label)}（${escapeHtml(secDateShort(s))}）</option>`).join('');
     const divOpts = [['all', '1部・2部'], ['i1', '1部のみ'], ['i2', '2部のみ']].map(([v, l]) => `<option value="${v}" ${rcSel.div === v ? 'selected' : ''}>${l}</option>`).join('');
@@ -3980,8 +4080,8 @@ function renderRcPanel(keepControls) {
         <div class="fee-field"><span>宛名（チーム）</span><select onchange="rcSel.team=this.value;renderRcPanel(true)">${teamOpts}</select></div>
       </div>
       <div class="rc-ctl">
-        <div class="fee-field" style="flex:1;min-width:220px"><span>発行者（1行目）</span><input type="text" value="${escapeHtml(rc.org1)}" oninput="getRc().org1=this.value;renderRcPanel(true)"></div>
-        <div class="fee-field" style="flex:1;min-width:200px"><span>発行者（2行目）</span><input type="text" value="${escapeHtml(rc.org2)}" oninput="getRc().org2=this.value;renderRcPanel(true)"></div>
+        <div class="fee-field" style="flex:1;min-width:220px"><span>発行者（1行目）</span><input type="text" value="${escapeHtml(rc.org1)}" placeholder="例：〇〇サッカー協会" oninput="getRc().org1=this.value;renderRcPanel(true)"></div>
+        <div class="fee-field" style="flex:1;min-width:200px"><span>発行者（2行目）</span><input type="text" value="${escapeHtml(rc.org2)}" placeholder="例：〇〇委員会" oninput="getRc().org2=this.value;renderRcPanel(true)"></div>
         <div class="fee-field" style="flex:1;min-width:200px"><span>但し書き</span><input type="text" value="${escapeHtml(rc.memo)}" oninput="getRc().memo=this.value;renderRcPanel(true)"></div>
         <label style="display:flex;gap:6px;align-items:center;font-size:0.8rem;font-weight:700"><input type="checkbox" ${rc.withVenue ? 'checked' : ''} onchange="getRc().withVenue=this.checked;renderRcPanel(true)">但し書きに会場名を入れる</label>
       </div>`;
@@ -3989,6 +4089,7 @@ function renderRcPanel(keepControls) {
   const list = buildReceipts();
   document.getElementById('rcCount').textContent = list.length ? `領収書 ${list.length} 枚（A4縦・1チーム1枚）` : '領収書の対象がありません（使用料金・チーム名・会場担当を確認してください）';
   document.getElementById('rcPreview').innerHTML = list.slice(0, 24).map(receiptHTML).join('') + (list.length > 24 ? `<div style="padding:10px;font-size:0.8rem;color:#475569">…ほか ${list.length - 24} 枚（印刷時にはすべて出ます）</div>` : '');
+  saveState(); // 発行者・但し書きの変更も自動保存する
 }
 
 // ---------- 印刷 ----------
@@ -4013,9 +4114,10 @@ async function doPrintRoot(kind, html, pageCss, title) {
     if (pr.desktop) done();
   }, 80);
 }
-function printReceipts() {
+async function printReceipts() {
   const list = buildReceipts();
   if (!list.length) { showMessage('印刷する領収書がありません。使用料金を入力してください。', true); return; }
+  if (!String(getRc().org1 || '').trim() && !(await askConfirm('領収書の発行者が未入力です。このまま印刷しますか？'))) return;
   const yr = String(state.fiscalYear || '').trim();
   let nm = '領収書_' + (yr ? yr + '年度_' : '') + (rcSel.sec === 'all' ? '全節' : secLabelFW(SCHEDULE_TEMPLATE.find(x => x.id === rcSel.sec)));
   if (rcSel.div !== 'all') nm += '_' + (rcSel.div === 'i1' ? '1部' : '2部');
@@ -4031,7 +4133,7 @@ function feeTableHTML() {
     const hasAny = c.i1 || c.i2;
     const left = `${escapeHtml(term)}<br>${escapeHtml(sec.label.replace(',', '･'))}<br>${escapeHtml(secDateShort(sec))}`;
     const merged = c.shared;
-    const cell = (a, b) => merged ? `<td colspan="2">${a}</td>` : `<td>${a}</td><td>${b}</td>`;
+    const cell = (a, b, same = merged) => same ? `<td colspan="2">${a}</td>` : `<td>${a}</td><td>${b}</td>`;
     const pay = hasAny ? `
       <div><span>1部会場担当チーム</span><span>${yen(c.i1 && c.i1.resp)}</span></div>
       <div><span>1部各チーム</span><span>${yen(c.i1 && c.i1.per)}</span></div>
@@ -4042,11 +4144,11 @@ function feeTableHTML() {
     const perA = merged ? yen(c.i1 && c.i1.per) : yen(c.i1 && c.i1.per), perB = yen(c.i2 && c.i2.per);
     return `<table class="ft-tbl"><colgroup><col style="width:19mm"><col style="width:27mm"><col><col><col style="width:62mm"><col style="width:62mm"></colgroup>
       <tr><td class="sec" rowspan="6">${left}</td><td></td><td class="hd">1部</td><td class="hd">2部</td><th colspan="1">支払金額</th><th>備考</th></tr>
-      <tr><td class="lbl">会場</td>${cell(escapeHtml(v1), escapeHtml(v2)).replace(/<td>(.*?)<\/td><td>(.*?)<\/td>/, (s, a, b) => `<td>${a}</td><td>${b}</td>`)}<td class="pay" rowspan="5">${pay}</td><td rowspan="5" style="vertical-align:top;text-align:left;font-size:8.5pt">${escapeHtml(f.note || '')}</td></tr>
+      <tr><td class="lbl">会場</td>${cell(escapeHtml(v1), escapeHtml(v2), merged && v1 === v2)}<td class="pay" rowspan="5">${pay}</td><td rowspan="5" style="vertical-align:top;text-align:left;font-size:8.5pt">${escapeHtml(f.note || '')}</td></tr>
       <tr><td class="lbl">会場担当</td><td>${escapeHtml(rs1)}</td><td>${escapeHtml(rs2)}</td></tr>
       <tr><td class="lbl">使用料金</td>${cell(feeA, feeB)}</tr>
       <tr><td class="lbl">使用チーム数</td>${cell(nA, nB)}</tr>
-      <tr><td class="lbl">１チーム当たり</td>${cell(perA, perB)}</tr>
+      <tr><td class="lbl">１チーム当たり</td>${cell(perA, perB, merged && perA === perB)}</tr>
     </table>`;
   }).join('');
   return `<div class="ft-wrap"><div class="ft-title">${escapeHtml(yr)}U-12IBARAKI（${escapeHtml(term)}）　会場使用料一覧</div>${tables}
